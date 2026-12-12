@@ -8,7 +8,7 @@
 //----------------------------------------------------------------------------------------
 //
 // T64SPL - A compiler for Twin64 - Version
-// Copyright (C) 2020 - 2026 Helmut Fieres
+// Copyright (C) 2026 - 2027 Helmut Fieres
 //
 // This program is free software: you can redistribute it and/or modify it under
 // the terms of the GNU General Public License as published by the Free Software
@@ -30,7 +30,7 @@
 //----------------------------------------------------------------------------------------
 const char COMPILER_VERSION[ ] = "A.01.00";
 const char COMPILER_GIT_BRANCH[ ] = "main";
-const int  COMPILER_PATCH_LEVEL = 1;
+const int  COMPILER_BUILD_ID = 1;
 
 #if __APPLE__
 const bool COMPILER_ON_APPLE = true;

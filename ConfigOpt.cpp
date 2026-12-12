@@ -8,7 +8,7 @@
 //----------------------------------------------------------------------------------------
 //
 // T64SPL - A compiler for Twin64 - ConfigOpt
-// Copyright (C) 2020 - 2026 Helmut Fieres
+// Copyright (C) 2026 - 2027 Helmut Fieres
 //
 // This program is free software: you can redistribute it and/or modify it under
 // the terms of the GNU General Public License as published by the Free Software
@@ -99,8 +99,8 @@ bool copyFileName( char *dest, const char *src ) {
 //----------------------------------------------------------------------------------------
 void printVersion( ) {
 
-    printf( "Twin64 Compiler Version %s, PatchLevel %d\n",
-            COMPILER_VERSION, COMPILER_PATCH_LEVEL );
+    printf( "Twin64 Compiler Version: %s, Build Id: %d\n",
+            COMPILER_VERSION, COMPILER_BUILD_ID );
 }
 
 //----------------------------------------------------------------------------------------
