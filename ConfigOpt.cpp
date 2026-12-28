@@ -3,7 +3,8 @@
 //  T64SPL - A compiler for Twin64 - ConfigOpt
 //
 //----------------------------------------------------------------------------------------
-// ...
+// "ConfigOpt" is the compiler command line parameter handler. There will be 
+// quite a few options. 
 //
 //----------------------------------------------------------------------------------------
 //
@@ -33,8 +34,11 @@ char sourceFileName[ MAX_FILE_PATH_SIZE ] = { 0 };
 char logFileName[ MAX_FILE_PATH_SIZE ]    = { 0 };
 char objectFileName[ MAX_FILE_PATH_SIZE ] = { 0 };
 char asmFileName[ MAX_FILE_PATH_SIZE ]    = { 0 };
+char listFileName[ MAX_FILE_PATH_SIZE ]    = { 0 };
 
 bool verboseFlag = false;
+
+bool debugFlag = false; // ??? or a mask ? or several debug flags ?
 
 //----------------------------------------------------------------------------------------
 //
@@ -48,7 +52,8 @@ enum {
     CL_ARG_VAL_VERBOSE,
     CL_ARG_VAL_LOG_FILE,
     CL_ARG_VAL_OBJECT_FILE,
-    CL_ARG_VAL_ASM_FILE
+    CL_ARG_VAL_ASM_FILE,
+    CL_ARG_VAL_LIST_FILE
 };
 
 enum {
@@ -72,12 +77,12 @@ const CmdLineOptions optionTable[ ] = {
     { "logfile",    CL_OPT_REQUIRED_ARGUMENT, CL_ARG_VAL_LOG_FILE },
     { "objectfile", CL_OPT_REQUIRED_ARGUMENT, CL_ARG_VAL_OBJECT_FILE },
     { "asmfile",    CL_OPT_REQUIRED_ARGUMENT, CL_ARG_VAL_ASM_FILE },
+    { "listfile",   CL_OPT_REQUIRED_ARGUMENT, CL_ARG_VAL_LIST_FILE },
 
     { nullptr,      CL_OPT_NO_ARGUMENT,       0 }
 };
 
 //----------------------------------------------------------------------------------------
-//
 // Copy string into destination buffer.
 //
 //----------------------------------------------------------------------------------------
@@ -120,6 +125,7 @@ void printHelp( ) {
     printf( "  --logfile=<file>       Specify log file\n" );
     printf( "  --objectfile=<file>    Specify object file\n" );
     printf( "  --asmfile=<file>       Specify assembler output file\n" );
+    printf( "  --listfile=<file>      Specify listing output file\n" );
 }
 
 //----------------------------------------------------------------------------------------
@@ -142,7 +148,6 @@ const CmdLineOptions *findOption( const char *name, size_t nameLen ) {
 
 }; // namespace
 
-
 //----------------------------------------------------------------------------------------
 // Process command line options.
 //
@@ -150,8 +155,6 @@ const CmdLineOptions *findOption( const char *name, size_t nameLen ) {
 CmdLineResult processCmdLineOptions( int argc, char *argv[ ] ) {
 
     bool optionsEnabled = true;
-
-    // Reset configuration.
 
     sourceFileName[ 0 ] = '\0';
     logFileName[ 0 ]    = '\0';
@@ -258,6 +261,12 @@ CmdLineResult processCmdLineOptions( int argc, char *argv[ ] ) {
                     if ( !copyFileName( asmFileName, optArg )) return( CMD_LINE_ERROR );
 
                 } break;
+
+                case CL_ARG_VAL_LIST_FILE: {
+
+                    if ( !copyFileName( listFileName, optArg )) return( CMD_LINE_ERROR );
+
+                } break;
             }
 
             continue;
@@ -304,6 +313,11 @@ const char *getObjectFile( ) {
 const char *getAsmFile( ) {
 
     return( asmFileName );
+}
+
+const char *getListFile( ) {
+
+    return( listFileName );
 }
 
 bool getVerboseFlag( ) {

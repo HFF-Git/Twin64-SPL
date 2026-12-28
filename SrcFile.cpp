@@ -3,7 +3,9 @@
 //  T64SPL - A compiler for Twin64 - SrcFile
 //
 //----------------------------------------------------------------------------------------
-// ...
+// The source file handler. The file is opened and we read it line by line.
+// The key routine called by the scanner returns a character at a time. We 
+// maintain a line number and character index i that line.
 //
 //----------------------------------------------------------------------------------------
 //
@@ -100,32 +102,42 @@ void closeSrcFile( ) {
 }
 
 //----------------------------------------------------------------------------------------
-// "srcFileGetChar" returns the next character from the source file.
+// "srcFileGetChar" returns the next character from the source file. A '\n' is
+// returned for end of line (LF or CR/LF), a '\0' for end of file. All else is
+// a character.
 //
 //----------------------------------------------------------------------------------------
 char srcFileGetChar( ) {
 
-    if ( srcFile == nullptr ) return( 0 );
+    if ( srcFile == nullptr ) return( '\0' );
 
     if ( srcFileLinePos >= srcFileLineLength ) {
 
         if ( fgets( srcFileLine, sizeof( srcFileLine ), srcFile ) == nullptr ) {
-
-            return( 0 );
+            return( '\0' );
         }
 
         srcFileLineLength = strlen( srcFileLine );
         srcFileLinePos    = 0;
     }
 
-    char ch = srcFileLine[ srcFileLinePos++ ];
+    char ch = srcFileLine[ srcFileLinePos ++ ];
+
+    if ( ch == '\r' ) {
+
+        if (( srcFileLinePos < srcFileLineLength ) &&
+            ( srcFileLine[ srcFileLinePos ] == '\n' )) {
+
+            srcFileLinePos++;
+        }
+
+        ch = '\n';
+    }
 
     if ( ch == '\n' ) {
 
         srcFileLineIndex ++;
         srcFileCharIndex = 0;
-
-        return( '\n' );
     }
 
     srcFileCharIndex ++;
@@ -133,7 +145,6 @@ char srcFileGetChar( ) {
 }
 
 //----------------------------------------------------------------------------------------
-//
 // Accessors.
 //
 //----------------------------------------------------------------------------------------

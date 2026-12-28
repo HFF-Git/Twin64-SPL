@@ -3,8 +3,13 @@
 //  T64SPL - A compiler for Twin64 - Scanner
 //
 //----------------------------------------------------------------------------------------
-// The scanner builds token from the source file input.
-//
+// The scanner builds token from the source file input. The scanner maintains 
+// a keyword table to recognize keywords. Strings are handled C-style which 
+// concatenation of several strings to support large strings. Numbers are 
+// hex, binary or plain decimal numbers. Comments are "--" for a comment up to
+// the end of the line. Multi-line comments start with a "--*" and and with a
+// "*--". We also support unicode characters. 
+// 
 //----------------------------------------------------------------------------------------
 //
 // T64SPL - A compiler for Twin64 - Scanner
@@ -36,9 +41,13 @@ namespace {
 // of the group of keywords with the same name length. 
 //
 //----------------------------------------------------------------------------------------
-constexpr int MAX_KEY_WORDS         = 100;
+constexpr int MAX_KEY_WORDS         = 128;
 constexpr int MAX_KEY_WORD_INDEX    = 16;
 
+//----------------------------------------------------------------------------------------
+// A keyword table entry.
+//
+//----------------------------------------------------------------------------------------
 struct KeyTableEntry {
 
     TokenId tokId;
@@ -46,7 +55,7 @@ struct KeyTableEntry {
 };
 
 //----------------------------------------------------------------------------------------
-//
+// Scanner global variables.
 //
 //----------------------------------------------------------------------------------------
 char            currentChar                             = ' ';
@@ -58,65 +67,26 @@ KeyTableEntry   keyTab[ MAX_KEY_WORDS ];
 int             keyTabIndex[ MAX_KEY_WORD_INDEX ];
 
 //----------------------------------------------------------------------------------------
-// ??? should rather be in annotation ?
-
-void compErr( CompileErrors errId ) {
-
-    
-}
-
+// Get the next character from the source file.
+//
+//----------------------------------------------------------------------------------------
 void nextChar( ) {
 
     currentChar = srcFileGetChar( );
 }
 
-
 //----------------------------------------------------------------------------------------
-//
-//
-//----------------------------------------------------------------------------------------
-void upshiftStr( char *str ) {
-    
-    size_t len = strlen( str );
-    
-    if ( len > 0 ) {
-        
-        for ( size_t i = 0; i < len; i++ ) {
-
-            str[ i]  = static_cast<char>(
-                            toupper(static_cast<unsigned char>(str[ i ])));
-        }
-    }
-}
-
-//----------------------------------------------------------------------------------------
-//
+// "appendChar" appends a character to a string.
 //
 //----------------------------------------------------------------------------------------
-void addChar( char *buf, size_t size, char ch ) {
-    
-    size_t len = strlen( buf );
-    
-    if ( len + 1 < size ) {
-        
-        buf[ len ]     = ch;
-        buf[ len + 1 ] = 0;
-    }
-}
-
-//----------------------------------------------------------------------------------------
-//
-//
-//
-//----------------------------------------------------------------------------------------
-void appendChar(char *&out, char *end, char c ) {
+void appendChar( char *&out, char *end, char c ) {
    
     if ( out >= end )  throw( ERR_STRING_TOO_LONG );
     *out++ = c;
 }
 
 //----------------------------------------------------------------------------------------
-//
+// Append a UTF8 unicode character to the string.
 //
 //----------------------------------------------------------------------------------------
 void appendUTF8(char *&out, char *end, uint32_t cp) {
@@ -159,22 +129,21 @@ int hexValue( char c ) {
 }
 
 //----------------------------------------------------------------------------------------
-//
+// Enter a keyword. 
 //
 //----------------------------------------------------------------------------------------
 void enterKeyWord( const char *name, TokenId tokId, int *pos ) {
 
-    strncpy( keyTab[ *pos ].name, name, MAX_TOKEN_NAME );
+    strncpy( keyTab[ *pos ].name, name, MAX_TOKEN_NAME - 1 );
+    keyTab[ *pos ].name[ MAX_TOKEN_NAME - 1 ] = '\0';
     keyTab[ *pos ].tokId = tokId;
     *pos = *pos + 1;
 }
 
 //----------------------------------------------------------------------------------------
+// Build the keyword table. The table is sorted by keyword string length. An 
+// index table will then have pointers to each length group start.
 //
-//
-// ??? add a keyword and increment the array index. 
-// after all keywords of the same length are entered, store the array index 
-// in the keyword index table slot for the length.
 //----------------------------------------------------------------------------------------
 void buildKeyWordTable( ) {
 
@@ -183,47 +152,46 @@ void buildKeyWordTable( ) {
 
     int pos = 0;
     enterKeyWord( "IF", TOK_IF, &pos );
-
     keyTabIndex[ 2 ] = pos;
 
     enterKeyWord( "THEN", TOK_THEN, &pos );
     enterKeyWord( "ELSE", TOK_ELSE, &pos );
     enterKeyWord( "WHEN", TOK_WHEN, &pos );
-
     keyTabIndex[ 3 ] = pos;
 
     enterKeyWord( "WHILE", TOK_WHILE, &pos );
     enterKeyWord( "UNTIL", TOK_WHEN, &pos );
-
     keyTabIndex[ 4 ] = 0;
 
     enterKeyWord( "ELSEIF", TOK_ELSEIF, &pos );
     enterKeyWord( "MODULE", TOK_MODULE, &pos );
     enterKeyWord( "OPTION", TOK_OPTION, &pos );
     enterKeyWord( "IMPORT", TOK_IMPORT, &pos );
-
     keyTabIndex[ 5 ] = 0;
 
-
-
-
-
-
+    keyTabIndex[ 6 ] = pos;
 }
 
 //----------------------------------------------------------------------------------------
+// Look up a keyword in the keyword table. Keywords are case insensitive. The 
+// keyword table is arranged by string length. The index table contains the 
+// starting position of each length group.
 //
-// ??? keywords are case insensitive ?
 //----------------------------------------------------------------------------------------
-TokenId lookupKeyWordTab( char *name ) {
+TokenId lookupKeyWordTab( const char *name ) {
 
-    size_t index = strlen( name );
+    size_t len = strlen( name );
 
-    if ( index < MAX_KEY_WORD_INDEX ) {
+    if ( len >= MAX_KEY_WORD_INDEX ) return( TOK_IDENT );
 
-        // ??? start searching at the index where the keyTabIndex got us.
-        // ??? if a match return the tokenId. 
-        // ??? we stop at the index that indicates the next group.
+    int start = keyTabIndex[ len ];
+    int end   = keyTabIndex[ len + 1 ];
+
+    for ( int i = start; i < end; i++ ) {
+
+        if ( strcasecmp( name, keyTab[ i ].name ) == 0 ) {
+            return( keyTab[ i ].tokId );
+        }
     }
 
     return( TOK_IDENT );
@@ -234,6 +202,7 @@ TokenId lookupKeyWordTab( char *name ) {
 // numbers. The numeric string can also contain "_" characters for readability.
 // Hex numbers start with "0x", binary with "0b", decimals just with numeric 
 // digits.
+//
 //----------------------------------------------------------------------------------------
 void parseNum( ) {
 
@@ -302,14 +271,11 @@ void parseNum( ) {
             if ( digits > maxDigits ) throw ( ERR_INVALID_NUM );
         }
     }
-    while (
-        ( currentChar == '_' ) ||
-        ( isdigit( currentChar )) ||
-        ( base == 16 &&
-          (( currentChar >= 'a' && currentChar <= 'f' ) ||
-           ( currentChar >= 'A' && currentChar <= 'F' ) ) 
-        )
-    );
+    while (( currentChar == '_' ) ||
+           ( isdigit( currentChar )) ||
+           (( base == 16 ) &&
+           (( currentChar >= 'a' && currentChar <= 'f' ) ||
+            ( currentChar >= 'A' && currentChar <= 'F' ) )));
 
     currentTokIntVal = tmpVal;
 }
@@ -373,9 +339,7 @@ uint32_t parseHex8( ) {
 
 //----------------------------------------------------------------------------------------
 // "parseString" gets a string. We manage special characters inside the string 
-// with the "\" prefix. Right now, we do not use strings, so the function is 
-// perhaps for the future. We will just parse it, but record no result. One day,
-// the entire simulator might use the string functions. Then we need it.
+// with the "\" prefix. 
 //
 //----------------------------------------------------------------------------------------
 void parseString( ) {
@@ -399,13 +363,13 @@ void parseString( ) {
                 if ( currentChar == 0 )
                     throw( ERR_EXPECTED_CLOSING_QUOTE );
 
-                switch (currentChar) {
+                switch ( currentChar ) {
 
-                    case 'n': appendChar( out, end, '\n' ); break;
-                    case 't': appendChar( out, end, '\t' ); break;
-                    case 'r': appendChar( out, end, '\r' ); break;
+                    case 'n':  appendChar( out, end, '\n' ); break;
+                    case 't':  appendChar( out, end, '\t' ); break;
+                    case 'r':  appendChar( out, end, '\r' ); break;
                     case '\\': appendChar( out, end, '\\' ); break;
-                    case '"': appendChar( out, end, '"' ); break;
+                    case '"':  appendChar( out, end, '"' ); break;
 
                     case 'x': {
 
@@ -440,11 +404,8 @@ void parseString( ) {
                 }
 
             } 
-            else {
-                
-                appendChar( out, end, currentChar );
-            }
-
+            else appendChar( out, end, currentChar );
+        
             nextChar( );
         }
 
@@ -459,43 +420,39 @@ void parseString( ) {
 }
 
 //----------------------------------------------------------------------------------------
-// "parseIdent" parses an identifier. It is a sequence of characters starting 
-// with an alpha character. An identifier found in the token table will assume 
-// the type and value of the token found. Any other identifier is just an 
-// identifier symbol. 
+// "parseIdent" parses an identifier or keyword.  
 //
 //----------------------------------------------------------------------------------------
 void parseIdent( ) {
-    
-    char identBuf[ MAX_TOKEN_STR_SIZE ] = "";
-    
-    while (( isalnum( currentChar )) || ( currentChar == '_' )) {
-        
-        addChar( identBuf, sizeof( identBuf ), currentChar );
+
+    char identBuf[ MAX_TOKEN_STR_SIZE ];
+    char *out = identBuf;
+    char *end = identBuf + sizeof( identBuf ) - 1;
+
+    while (( isalnum( static_cast<unsigned char>( currentChar ))) || 
+           ( currentChar == '_' )) {
+
+        appendChar( out, end, currentChar );
         nextChar( );
     }
 
+    *out = '\0';
+
     currentTokId = lookupKeyWordTab( identBuf );
 
-    if ( currentTokId == TOK_NIL ) {
-        
-        strncpy( currentTokStrVal, identBuf, MAX_TOKEN_STR_SIZE );
-        currentTokId = TOK_IDENT;
+    if ( currentTokId == TOK_IDENT ) {
+
+        strcpy( currentTokStrVal, identBuf );
     }
     else currentTokStrVal[ 0 ] = '\0';
 }
 
-
 }; // namespace
 
-
-//****************************************************************************************
-//****************************************************************************************
-
-
 //----------------------------------------------------------------------------------------
+// Setup the scanner.
+//
 //----------------------------------------------------------------------------------------
-
 void initScanner( ) {
 
     currentChar             = ' ';
@@ -506,6 +463,10 @@ void initScanner( ) {
     buildKeyWordTable( );
 }
 
+//----------------------------------------------------------------------------------------
+// Getter functions.
+//
+//----------------------------------------------------------------------------------------
 TokenId tokenId( ) {
 
     return( currentTokId );
@@ -526,7 +487,6 @@ bool isToken( TokenId  id ) {
     return( id == currentTokId );
 }
 
-
 //----------------------------------------------------------------------------------------
 // "nextToken" is the entry point to the token business. It returns the next 
 // token from the input string.
@@ -534,177 +494,196 @@ bool isToken( TokenId  id ) {
 //----------------------------------------------------------------------------------------
 void nextToken( ) {
 
-    currentTokId = TOK_NIL;
-  
-    while (( currentChar == ' '  ) || ( currentChar == '\n' )) nextChar( );
+    try {
+
+        currentTokId = TOK_NIL;
     
-    if ( isalpha( currentChar )) {
+        while (( currentChar == ' '  ) || ( currentChar == '\n' )) nextChar( );
         
-       parseIdent( );
-    }
-    else if ( isdigit( currentChar )) {
-        
-       parseNum( );
-    }
-    else if ( currentChar == '"' ) {
-        
-        parseString( );
-    }
-    else if ( currentChar == '.' ) {
-        
-        currentTokId   = TOK_PERIOD;
-        nextChar( );
-    }
-    else if ( currentChar == ':' ) {
-    
-        currentTokId   = TOK_COLON;
-        nextChar( );
-    }
-    else if ( currentChar == '=' ) {
+        if ( isalpha( currentChar )) {
+            
+        parseIdent( );
+        }
+        else if ( isdigit( currentChar )) {
+            
+        parseNum( );
+        }
+        else if ( currentChar == '"' ) {
+            
+            parseString( );
+        }
+        else if ( currentChar == '-' ) {
 
-        nextChar( );
-        if ( currentChar == '=' ) {
+            nextChar( );
+            if ( currentChar == '-' ) {
 
-            currentTokId   = TOK_EQ;
+                nextChar( );
+                if ( currentChar == '*' ) {
+
+                    // Multi-line comment: --* ... *--
+
+                    nextChar( );
+                    while ( currentChar != '\0' ) {
+
+                        if ( currentChar == '*' ) {
+
+                            nextChar( );
+                            if ( currentChar == '-' ) {
+
+                                nextChar( );
+                                if ( currentChar == '-' ) {
+
+                                    nextChar( );
+                                    break;
+                                }
+                            }
+                        }
+                        else nextChar( );
+                    }
+                }
+                else {
+
+                    // Single-line comment: -- ... \n
+
+                    while ( currentChar != '\n' && currentChar != '\0' ) nextChar( );
+                }
+            }
+            else currentTokId = TOK_MINUS;
+        }
+        else if ( currentChar == '=' ) {
+
+            nextChar( );
+            if ( currentChar == '=' ) {
+
+                currentTokId = TOK_EQ;
+                nextChar( );
+            }
+            else currentTokId = TOK_EQUAL;
+        }
+        else if ( currentChar == '!' ) {
+
+            nextChar( );
+            if ( currentChar == '=' ) {
+
+                currentTokId   = TOK_NE;
+                nextChar( );
+            }
+            else currentTokId   = TOK_LNOT;
+        }
+        else if ( currentChar == '<' ) {
+
+            nextChar( );
+            if ( currentChar == '=' ) {
+
+                currentTokId = TOK_LE;
+                nextChar( );
+            }
+            else currentTokId = TOK_LT;
+        }
+        else if ( currentChar == '>' ) {
+
+            nextChar( );
+            if ( currentChar == '=' ) {
+
+                currentTokId = TOK_GE;
+                nextChar( );
+            }
+            else currentTokId = TOK_GT;
+        }
+        else if ( currentChar == '&' ) {
+
+            nextChar( );
+            if ( currentChar == '&' ) {
+
+                currentTokId   = TOK_LAND;
+                nextChar( );
+            }
+            else currentTokId = TOK_AND;
+        }
+        else if ( currentChar == '|' ) {
+        
+            nextChar( );
+            if ( currentChar == '|' ) {
+
+                currentTokId = TOK_LOR;
+                nextChar( );
+            }
+            else currentTokId = TOK_OR;
+        }
+        else if ( currentChar == '.' ) {
+            
+            currentTokId   = TOK_PERIOD;
             nextChar( );
         }
-        else {
+        else if ( currentChar == ':' ) {
         
-            currentTokId   = TOK_EQUAL;
-        }
-    }
-    else if ( currentChar == '!' ) {
-
-        nextChar( );
-        if ( currentChar == '=' ) {
-
-            currentTokId   = TOK_NE;
+            currentTokId = TOK_COLON;
             nextChar( );
         }
-        else {
-        
-            currentTokId   = TOK_LNOT;
-        }
-    }
-    else if ( currentChar == '<' ) {
-
-        nextChar( );
-        if ( currentChar == '=' ) {
-
-            currentTokId   = TOK_LE;
+        else if ( currentChar == '+' ) {
+            
+            currentTokId = TOK_PLUS;
             nextChar( );
         }
-        else {
-        
-            currentTokId   = TOK_LT;
-        }
-    }
-    else if ( currentChar == '>' ) {
-
-        nextChar( );
-        if ( currentChar == '=' ) {
-
-            currentTokId   = TOK_GE;
+        else if ( currentChar == '*' ) {
+            
+            currentTokId = TOK_MULT;
             nextChar( );
         }
-        else {
-        
-            currentTokId   = TOK_GT;
-        }
-    }
-    else if ( currentChar == '+' ) {
-        
-        currentTokId = TOK_PLUS;
-        nextChar( );
-    }
-    else if ( currentChar == '-' ) {
-        
-        currentTokId    = TOK_MINUS;
-        nextChar( );
-    }
-    else if ( currentChar == '*' ) {
-        
-        currentTokId    = TOK_MULT;
-        nextChar( );
-    }
-    else if ( currentChar == '/' ) {
-        
-        currentTokId    = TOK_DIV;
-        nextChar( );
-    }
-    else if ( currentChar == '%' ) {
-        
-        currentTokId    = TOK_MOD;
-        nextChar( );
-    }
-    else if ( currentChar == '&' ) {
-
-        nextChar( );
-        if ( currentChar == '&' ) {
-
-            currentTokId   = TOK_LAND;
+        else if ( currentChar == '/' ) {
+            
+            currentTokId = TOK_DIV;
             nextChar( );
         }
-        else {
-        
-            currentTokId   = TOK_AND;
-        }
-    }
-    else if ( currentChar == '|' ) {
-      
-        nextChar( );
-        if ( currentChar == '|' ) {
-
-            currentTokId   = TOK_LOR;
+        else if ( currentChar == '%' ) {
+            
+            currentTokId = TOK_MOD;
             nextChar( );
         }
-        else {
-            currentTokId   = TOK_OR;
+        else if ( currentChar == '^' ) {
+            
+            currentTokId = TOK_XOR;
+            nextChar( );
         }
+        else if ( currentChar == '~' ) {
+            
+            currentTokId = TOK_NEG;
+            nextChar( );
+        }
+        else if ( currentChar == '(' ) {
+            
+            currentTokId = TOK_LPAREN;
+            nextChar( );
+        }
+        else if ( currentChar == ')' ) {
+            
+            currentTokId = TOK_RPAREN;
+            nextChar( );
+        }
+        else if ( currentChar == '[' ) {
+            
+            currentTokId = TOK_LBRACK;
+            nextChar( );
+        }
+        else if ( currentChar == ']' ) {
+            
+            currentTokId = TOK_RBRACK;
+            nextChar( );
+        }
+        else if ( currentChar == ',' ) {
+            
+            currentTokId = TOK_COMMA;
+            nextChar( );
+        }
+        else if ( currentChar == '\0' ) {
+            
+            currentTokId = TOK_EOS;
+        }
+        else throw ( ERR_INVALID_CHAR_IN_IDENT );
     }
-    else if ( currentChar == '^' ) {
-        
-        currentTokId    = TOK_XOR;
-        nextChar( );
-    }
-    else if ( currentChar == '~' ) {
-        
-        currentTokId    = TOK_NEG;
-        nextChar( );
-    }
-    else if ( currentChar == '(' ) {
-        
-        currentTokId    = TOK_LPAREN;
-        nextChar( );
-    }
-    else if ( currentChar == ')' ) {
-        
-        currentTokId    = TOK_RPAREN;
-        nextChar( );
-    }
-    else if ( currentChar == '[' ) {
-        
-        currentTokId    = TOK_LBRACK;
-        nextChar( );
-    }
-    else if ( currentChar == ']' ) {
-        
-        currentTokId    = TOK_RBRACK;
-        nextChar( );
-    }
-    else if ( currentChar == ',' ) {
-        
-        currentTokId    = TOK_COMMA;
-        nextChar( );
-    }
-    else if ( currentChar == 0 ) {
-        
-        currentTokId    = TOK_EOS;
-    }
-    else {
-    
-        currentTokId = TOK_ERR;
+    catch ( CompileErrors err  ) {
+
         printf( "invalid ch: %d\n", currentChar );
-        compErr ( ERR_INVALID_CHAR_IN_IDENT );
+        currentTokId = TOK_ERR;
     }
 }
