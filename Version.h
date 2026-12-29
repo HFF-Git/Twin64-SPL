@@ -28,9 +28,9 @@
 // main branch.
 //
 //----------------------------------------------------------------------------------------
-const char COMPILER_VERSION[ ] = "A.01.00";
-const char COMPILER_GIT_BRANCH[ ] = "main";
-const int  COMPILER_BUILD_ID = 2;
+constexpr char COMPILER_VERSION[ ] = "A.01.00";
+constexpr char COMPILER_GIT_BRANCH[ ] = "main";
+constexpr int  COMPILER_BUILD_ID = 2;
 
 #if __APPLE__
 const bool COMPILER_ON_APPLE = true;
