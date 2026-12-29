@@ -30,18 +30,17 @@
 //----------------------------------------------------------------------------------------
 namespace {
 
-char sourceFileName[ MAX_FILE_PATH_SIZE ] = { 0 };
-char logFileName[ MAX_FILE_PATH_SIZE ]    = { 0 };
-char objectFileName[ MAX_FILE_PATH_SIZE ] = { 0 };
-char asmFileName[ MAX_FILE_PATH_SIZE ]    = { 0 };
-char listFileName[ MAX_FILE_PATH_SIZE ]    = { 0 };
+char sourceFileName[ MAX_FILE_PATH_SIZE ]   = { 0 };
+char logFileName[ MAX_FILE_PATH_SIZE ]      = { 0 };
+char objectFileName[ MAX_FILE_PATH_SIZE ]   = { 0 };
+char asmFileName[ MAX_FILE_PATH_SIZE ]      = { 0 };
+char listFileName[ MAX_FILE_PATH_SIZE ]     = { 0 };
 
 bool verboseFlag = false;
 
 bool debugFlag = false; // ??? or a mask ? or several debug flags ?
 
 //----------------------------------------------------------------------------------------
-//
 // Command line option definitions.
 //
 //----------------------------------------------------------------------------------------
@@ -104,7 +103,7 @@ bool copyFileName( char *dest, const char *src ) {
 //----------------------------------------------------------------------------------------
 void printVersion( ) {
 
-    printf( "Twin64 Compiler Version: %s, Build Id: %d\n",
+    fprintf( stdout,  "Twin64 Compiler Version: %s, Build Id: %d\n",
             COMPILER_VERSION, COMPILER_BUILD_ID );
 }
 
@@ -116,16 +115,16 @@ void printHelp( ) {
 
     printVersion( );
 
-    printf( "\nUsage: T64SPL [options] source-file\n\n" );
+    fprintf( stdout,  "\nUsage: T64SPL [options] source-file\n\n" );
 
-    printf( "Options:\n" );
-    printf( "  --help                 Display this help message\n" );
-    printf( "  --version              Display program version\n" );
-    printf( "  --verbose              Enable verbose output\n" );
-    printf( "  --logfile=<file>       Specify log file\n" );
-    printf( "  --objectfile=<file>    Specify object file\n" );
-    printf( "  --asmfile=<file>       Specify assembler output file\n" );
-    printf( "  --listfile=<file>      Specify listing output file\n" );
+    fprintf( stdout, "Options:\n" );
+    fprintf( stdout, "  --help                 Display this help message\n" );
+    fprintf( stdout, "  --version              Display program version\n" );
+    fprintf( stdout, "  --verbose              Enable verbose output\n" );
+    fprintf( stdout, "  --logfile=<file>       Specify log file\n" );
+    fprintf( stdout, "  --objectfile=<file>    Specify object file\n" );
+    fprintf( stdout, "  --asmfile=<file>       Specify assembler output file\n" );
+    fprintf( stdout, "  --listfile=<file>      Specify listing output file\n" );
 }
 
 //----------------------------------------------------------------------------------------
@@ -151,7 +150,6 @@ const CmdLineOptions *findOption( const char *name, size_t nameLen ) {
 //----------------------------------------------------------------------------------------
 // Process command line options.
 //
-// ??? use throw...
 //----------------------------------------------------------------------------------------
 void processCmdLineOptions( int argc, char *argv[ ] ) {
 
@@ -296,14 +294,13 @@ void processCmdLineOptions( int argc, char *argv[ ] ) {
 
     if ( sourceFileName[ 0 ] == '\0' ) {
 
-        fprintf( stderr, "No source file specified\n\n" );
-        printHelp( );
+        fprintf( stderr, "No source file specified, use help\n" );
         throw( ERR_CMD_LINE_ERROR );
     }
 }
 
 //----------------------------------------------------------------------------------------
-// Accessors.
+// Accessors. Arguments are accessed from all other places by these routines.
 //
 //----------------------------------------------------------------------------------------
 const char *getSourceFile( ) {

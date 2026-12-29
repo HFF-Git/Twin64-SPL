@@ -35,7 +35,7 @@ namespace {
 //----------------------------------------------------------------------------------------
 constexpr   size_t ANN_AREA_BLOCK_SIZE = 16 * 1024;
 
-Arena       *annotationArena = nullptr;
+ArenaDesc   *annotationArena = nullptr;
 Annotation  *annotationFirst = nullptr;
 Annotation  *annotationLast  = nullptr;
 
@@ -88,16 +88,17 @@ AnnotationMsg msgTab[ ] = {
 
 };
 
+constexpr int MAX_MSG_TAB = sizeof( msgTab ) / sizeof( AnnotationMsg );
+
 }; // namespace
 
 //----------------------------------------------------------------------------------------
-// Initialize annotation module.
+// Initialize annotation module. 
 //
 //----------------------------------------------------------------------------------------
 void initAnnotations( ) {
 
-    arenaAlloc( annotationArena, ANN_AREA_BLOCK_SIZE, 0 );
-    
+    annotationArena = createArena( ANN_AREA_BLOCK_SIZE );
     annotationFirst = nullptr;
     annotationLast  = nullptr;
 
@@ -160,9 +161,18 @@ void addAnnotation( AnnotationType type,
 }
 
 //----------------------------------------------------------------------------------------
-//
+// Lookup the annotation message string.
 //
 //----------------------------------------------------------------------------------------
+const char *getAnnotationStr( AnnotationId id ) {
+
+    for ( unsigned i = 0; i < MAX_MSG_TAB; i++ ) {
+
+        if ( msgTab[ i ].id == id ) return( msgTab[ i ].str );
+    }
+
+    return( "" );
+}
 
 //----------------------------------------------------------------------------------------
 // Getters.

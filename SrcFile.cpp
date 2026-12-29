@@ -202,7 +202,7 @@ char srcFileGetChar( ) {
 // Accessors.
 //
 //----------------------------------------------------------------------------------------
-unsigned currentSrcFile( ) {
+unsigned currentSrcFileIndex( ) {
 
     return( srcFileMap.current );
 }

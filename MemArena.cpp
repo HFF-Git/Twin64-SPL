@@ -3,7 +3,9 @@
 //  T64SPL - A compiler for Twin64 - Memory Arenas
 //
 //----------------------------------------------------------------------------------------
-// ...
+// A compiler does allocate a lot of objects. Instead of "malloc" we use memory
+// arenas. We allocate memory in chunks and then hand out memory from these
+// chunks.
 //
 //----------------------------------------------------------------------------------------
 //
@@ -28,19 +30,6 @@
 //
 //----------------------------------------------------------------------------------------
 namespace {
-
-//----------------------------------------------------------------------------------------
-//
-//
-//----------------------------------------------------------------------------------------
-struct ArenaBlock {
-
-    ArenaBlock *next;
-    size_t      size;
-    size_t      used;
-
-    alignas( max_align_t ) unsigned char data[ 1 ];
-};
 
 //----------------------------------------------------------------------------------------
 // Allocate a new memory block.
@@ -68,24 +57,12 @@ ArenaBlock *newArenaBlock( size_t size ) {
 }; // namespace
 
 //----------------------------------------------------------------------------------------
-//
-// Arena descriptor.
-//
-//----------------------------------------------------------------------------------------
-struct Arena {
-
-    ArenaBlock  *first;
-    ArenaBlock  *current;
-    size_t      blockSize;
-};
-
-//----------------------------------------------------------------------------------------
 // Create arena.
 //
 //----------------------------------------------------------------------------------------
-Arena *createArena( size_t blockSize ) {
+ArenaDesc *createArena( size_t blockSize ) {
 
-    Arena *arena = static_cast<Arena *>( malloc( sizeof( Arena )));
+    ArenaDesc *arena = static_cast<ArenaDesc *>( malloc( sizeof( ArenaDesc )));
 
     if ( arena == nullptr ) {
 
@@ -104,7 +81,7 @@ Arena *createArena( size_t blockSize ) {
 // Release an arena.
 //
 //----------------------------------------------------------------------------------------
-void releaseArena( Arena *arena ) {
+void releaseArena( ArenaDesc *arena ) {
 
     if ( arena == nullptr ) return;
 
@@ -122,10 +99,10 @@ void releaseArena( Arena *arena ) {
 }
 
 //----------------------------------------------------------------------------------------
-// Reset arena.
+// Reset arena. A reset will mark all blocks as free, so they can be re-used.
 //
 //----------------------------------------------------------------------------------------
-void resetArena( Arena *arena ) {
+void resetArena( ArenaDesc *arena ) {
 
     if ( arena == nullptr ) return;
 
@@ -140,10 +117,10 @@ void resetArena( Arena *arena ) {
 }
 
 //----------------------------------------------------------------------------------------
-// Allocate memory from arena.
+// Allocate memory from an arena.
 //
 //----------------------------------------------------------------------------------------
-void *arenaAlloc( Arena *arena, size_t size, uint8_t initByte ) {
+void *arenaAlloc( ArenaDesc *arena, size_t size, uint8_t initByte ) {
 
     if (( arena == nullptr ) || ( size == 0 )) return( nullptr );
 

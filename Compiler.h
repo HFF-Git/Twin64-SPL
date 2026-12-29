@@ -130,10 +130,10 @@ enum AnnotationId : unsigned {
 };
 
 //----------------------------------------------------------------------------------------
-//
+// Token IDs. The scanner creates the tokens. Each token has a token Id.
 //
 //----------------------------------------------------------------------------------------
-enum TokenId {
+enum TokenId : unsigned {
 
     TOK_NIL,
     TOK_EOS,
@@ -173,7 +173,6 @@ enum TokenId {
     TOK_XOR,
     TOK_NEG,
     TOK_NOT,
-
      
     TOK_IF, 
     TOK_THEN,
@@ -205,32 +204,31 @@ enum TokenId {
     TOK_MODULE,
     TOK_OPTION,
     TOK_IMPORT,
-    
+
 };
 
-enum ScopeDescType {
-
-    SCOPE_DESC_NONE,
-    PREDEFINED_SCOPE,
-    COMP_UNIT_SCOPE,
-    IMPORT_SCOPE,
-    MODULE_SCOPE,
-    FUNC_SCOPE,
-    WITH_SCOPE
-};
-
-enum ObjDescType {
+//----------------------------------------------------------------------------------------
+// Objects descriptor type.
+//
+//----------------------------------------------------------------------------------------
+enum ObjDescType : unsigned {
 
     OBJ_DESC_NONE,
     OBJ_DESC_CONST,
     OBJ_DESC_VAR,
     OBJ_DESC_PARAM,
     OBJ_DESC_TYPE,
+    OBJ_DESC_WITH,
     OBJ_DESC_FUNC,
-    OBJ_DESC_MODULE
+    OBJ_DESC_MODULE,
+    OBJ_DESC_COMP_UNIT
 };
 
-enum TypeDescType {
+//----------------------------------------------------------------------------------------
+// Type descriptor type.
+//
+//----------------------------------------------------------------------------------------
+enum TypeDescType : unsigned {
 
     TYPE_DESC_NONE,
     TYOE_DESC_ARRAY,
@@ -240,21 +238,69 @@ enum TypeDescType {
     TYPE_DESC_STRING
 };
 
-enum ItemDescType {
+//----------------------------------------------------------------------------------------
+// Item descriptor type.
+//
+//----------------------------------------------------------------------------------------
+enum ItemDescType : unsigned {
 
     ITEM_DESC_NONE,
    
 };
 
 //----------------------------------------------------------------------------------------
+// Visibility type.
+//
+//----------------------------------------------------------------------------------------
+enum VisibilityType : unsigned {
+
+    V_PUBLIC,
+    V_PRIVATE
+};
+
+
+//----------------------------------------------------------------------------------------
 // Forwards.
 //
 //----------------------------------------------------------------------------------------
 struct ObjDesc;
-struct ScopeDesc;
+struct TypeDesc;
 
 //----------------------------------------------------------------------------------------
+// Arenas are allocated in blocks of memory. When a block fills up, another
+// one is created and appended to the list.
 //
+//----------------------------------------------------------------------------------------
+struct ArenaBlock {
+
+    ArenaBlock  *next;
+    size_t      size;
+    size_t      used;
+
+    alignas( max_align_t ) unsigned char data[ 1 ];
+};
+
+//----------------------------------------------------------------------------------------
+// Arena descriptor. It contains references to the block list and the current 
+// block used. The block size is the increment size when new blocks are created.
+//
+//----------------------------------------------------------------------------------------
+struct ArenaDesc {
+
+    struct  ArenaBlock  *first;
+    struct  ArenaBlock  *current;
+    size_t  blockSize;
+};
+
+//----------------------------------------------------------------------------------------
+// Annotation is the structure for recording an error, warning or note. Since
+// we may run the compiler in am IDE or as a program from the command line 
+// shell, the annotations are recorded and printed when needed. In addition, 
+// since the compiler runs in phases, annotations can be produced by later 
+// stages, but are expected to be shown in the correct source file place. 
+// 
+// An annotation records the error, the source position and an optional 
+// message string.
 //
 //----------------------------------------------------------------------------------------
 struct Annotation {
@@ -270,37 +316,51 @@ struct Annotation {
 };
 
 //----------------------------------------------------------------------------------------
-//
+// Objects have a type. The type descriptor describes the type attributes. We
+// have a couple of type, which inherit from this basic structure.
 //
 //----------------------------------------------------------------------------------------
 struct TypeDesc {
 
-    TypeDescType    typ;
-
-
-};
-
-struct ArrayTypeDesc : public TypeDesc {
-
-    TypeDesc        *elemTypeDesc;
-    int             elemCount;
-
-};
-
-struct RecordTypeDesc : public TypeDesc {
-
-    ObjDesc         *fieldList;
-
-};
-
-struct PointerTypeDesc : public TypeDesc {
-
-    TypeDesc        *pointedTypeDesc;
+    TypeDescType  typ;
 
 };
 
 //----------------------------------------------------------------------------------------
+// The array type.
 //
+//----------------------------------------------------------------------------------------
+struct ArrayTypeDesc : public TypeDesc {
+
+    TypeDesc    *elemType;
+    int         elemCount;
+
+};
+
+//----------------------------------------------------------------------------------------
+// The record type.
+//
+//----------------------------------------------------------------------------------------
+struct RecordTypeDesc : public TypeDesc {
+
+    ObjDesc *fieldList;
+
+};
+
+//----------------------------------------------------------------------------------------
+// The pointer type. 
+//
+//----------------------------------------------------------------------------------------
+struct PointerTypeDesc : public TypeDesc {
+
+    TypeDesc    *pointedTypeDesc;
+
+};
+
+//----------------------------------------------------------------------------------------
+// Objects are the elements of declaration. An object has a type, stored in 
+// the type descriptor. Objects themselves are declared in a scope, linked by
+// the "next" field.
 //
 //----------------------------------------------------------------------------------------
 struct ObjDesc {
@@ -308,32 +368,38 @@ struct ObjDesc {
     ObjDescType     typ;
     char            *name;
     TypeDesc        *typeDesc;
-
-    ObjDesc         *next;  // or a binary tree ?
-
-
+    
+    ObjDesc         *next; 
 };
 
+//----------------------------------------------------------------------------------------
+//
+//
+//----------------------------------------------------------------------------------------
 struct ModuleObjDesc : public ObjDesc {
 
-    // ??? visibility
-
-    ScopeDesc       *scopeDesc;
-
-    
-
+    VisibilityType  visibility;
+    ArenaDesc       *objArena;
+    ObjDesc         *child; 
 };
 
+//----------------------------------------------------------------------------------------
+//
+//
+//----------------------------------------------------------------------------------------
 struct FunctionObjDesc : public ObjDesc {
 
-    // ??? visibility
+    VisibilityType  visibility;
+    ArenaDesc       *objArena;
+    ObjDesc         *paramList; 
+
     // ??? fileInfo
-
-    ObjDesc         *paramList;
-    ScopeDesc       *scopeDesc;
-
 };
 
+//----------------------------------------------------------------------------------------
+//
+//
+//----------------------------------------------------------------------------------------
 struct VarObjDesc : public ObjDesc {
 
     // ??? offset
@@ -343,44 +409,39 @@ struct VarObjDesc : public ObjDesc {
 
 };
 
+//----------------------------------------------------------------------------------------
+//
+//
+//----------------------------------------------------------------------------------------
 struct TypeObjDesc : public ObjDesc {
 
+    VisibilityType  visibility;
     TypeDesc        *typeDesc;
-
 };
 
+//----------------------------------------------------------------------------------------
+//
+//
+//----------------------------------------------------------------------------------------
 struct ConstObjDesc : public ObjDesc {
 
-    // ??? value
-    // ??? type 
+    VisibilityType  visibility;
+    TypeDesc        *typeDesc;
 
+     // ??? value
 };
 
 //----------------------------------------------------------------------------------------
-//
-//
-//----------------------------------------------------------------------------------------
-struct ScopeDesc {
-
-    ScopeDescType   typ;
-    ObjDesc         *objFirst;
-    ObjDesc         * objLast;
-
-    // ??? attributes ...
-
-};
-
-//----------------------------------------------------------------------------------------
-// Expressions work on an item descriptor.
+// Expressions work on an item descriptor. During the parsing process the 
+// routines return their results in an item, so that the code generation can
+// be delayed until we know the best unit to emit.
 //
 //----------------------------------------------------------------------------------------
 struct ItemDesc {
 
     ItemDescType    typ;
 
-    
 };
-
 
 //----------------------------------------------------------------------------------------
 // Function prototypes. We declare them here so every file can use them. Local 
@@ -404,11 +465,11 @@ bool                getVerboseFlag( );
 // Memory arenas.
 //
 //----------------------------------------------------------------------------------------
-struct Arena        *createArena( size_t blockSize );
-void                releaseArena( struct Arena *arena );
-void                resetArena( struct Arena *arena );
+ArenaDesc           *createArena( size_t blockSize );
+void                releaseArena( ArenaDesc *arena );
+void                resetArena( ArenaDesc *arena );
 
-void                *arenaAlloc( struct Arena *arena, 
+void                *arenaAlloc( ArenaDesc *arena, 
                                  size_t size, 
                                  uint8_t initByte = 0 );
 
@@ -432,6 +493,7 @@ unsigned            annotationsGetNoteCount( );
 unsigned            annotationsGetInfoCount( );
 
 const Annotation    *annotationsGetFirst( );
+const char          *getAnnotationStr( AnnotationId id );
 
 //----------------------------------------------------------------------------------------
 // Source file.
@@ -440,12 +502,11 @@ const Annotation    *annotationsGetFirst( );
 void                openSrcFile( const char *filePath );
 void                closeSrcFile( );
 
-unsigned            currentSrcFile( );
+unsigned            currentSrcFileIndex( );
 const char          *srcFileGetPath( );
 const char          *srcFileGetName( );
 unsigned            srcFileGetLineNum( );
 unsigned            srcFileGetLinePos( );
-
 char                srcFileGetChar( );
 
 //----------------------------------------------------------------------------------------
@@ -462,17 +523,7 @@ bool                isToken( TokenId  id );
 //
 //----------------------------------------------------------------------------------------
 void                initScopes( );
-
-ScopeDesc           *makeScopeDesc( );
-ObjDesc             *makeObjDesc( );
-TypeDesc            *makeTypeDesc( );
-char                *makeStr( const char *inputStr );
-
-void                freeScopeDesc( ScopeDesc *scopeDesc );
-void                freeObjDesc( ObjDesc *objDesc );
-void                freeTypeDesc( TypeDesc *typeDesc ); 
-
-void                addToScope( ScopeDesc *scopeDesc, ObjDesc *objDesc );
+void                addToScope( ObjDesc *parent, ObjDesc *ob );
 
 //----------------------------------------------------------------------------------------
 // Parser.
