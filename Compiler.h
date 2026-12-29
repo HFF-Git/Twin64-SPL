@@ -79,17 +79,49 @@ const int MAX_FILE_PATH_SIZE = 256;
 const int MAX_TOKEN_STR_SIZE = 256;
 
 //----------------------------------------------------------------------------------------
-//
-// Command line processing.
+// Annotation message Id. The compiler prints errors, warnings and notes. 
 //
 //----------------------------------------------------------------------------------------
-enum CmdLineResult {
+enum CompileMsgId : unsigned {
 
-    CMD_LINE_OK,
-    CMD_LINE_HELP,
-    CMD_LINE_VERSION,
-    CMD_LINE_ERROR
-};
+    NO_ERR                          = 0,
+    NO_WARN                         = 0,
+    NO_NOTE                         = 0,
+
+    ERR_CMD_LINE_ERROR              = 1,
+
+    ERR_FILE_NOT_FOUND              = 2,
+    ERR_STRING_TOO_LONG             = 3,
+    ERR_INVALID_UNICODE_ESCAPE      = 4,
+    ERR_INVALID_NUM                 = 5,
+    ERR_INVALID_HEX_ESCAPE          = 6,
+    ERR_EXPECTED_CLOSING_QUOTE      = 7,
+    ERR_INVALID_CHAR_IN_IDENT       = 8,
+
+
+
+    ERR_EXPECTED_COMMA_SYM          = 100,
+    ERR_EXPECTED_COLON_SYM          = 101,
+    ERR_EXPECTED_LPAREN_SYM         = 102,
+    ERR_EXPECTED_RPAREN_SYM         = 103,
+    ERR_EXPECTED_IDENT_SYM          = 104,
+    ERR_EXPECTED_LBRACK_SYM         = 106,
+    ERR_EXPECTED_RBRACK_SYM         = 107,
+    ERR_EXPECTED_ASSIGN_SYM         = 108,  
+    ERR_EXPECTED_THEN_SYM           = 109,
+    ERR_EXPECTED_OF_SYM             = 110,
+    ERR_EXPECTED_END_SYM            = 111,
+    ERR_EXPECTED_WHEN_SYM           = 112,
+    ERR_EXPECTED_DO_SYM             = 113,
+    ERR_EXPECTED_UNTIL_SYM          = 114,
+    ERR_EXPECTED_TO_SYM             = 115,
+    ERR_EXPECTED_EQ_SYM             = 116,
+    ERR_EXPECTED_BEGIN_SYM          = 117,
+    ERR_EXPECTED_SEMIKOLON_SYM      = 118,
+
+
+
+}:
 
 //----------------------------------------------------------------------------------------
 //
@@ -220,38 +252,7 @@ enum ItemDescType {
 
 enum CompileErrors {
 
-    NO_ERR                          = 0,
-    ERR_FILE_NOT_FOUND              = 1,
-    ERR_STRING_TOO_LONG             = 2,
-    ERR_INVALID_UNICODE_ESCAPE      = 3,
-    ERR_INVALID_NUM                 = 4,
-    ERR_INVALID_HEX_ESCAPE          = 5,
-    ERR_EXPECTED_CLOSING_QUOTE      = 6,
-    ERR_INVALID_CHAR_IN_IDENT       = 7,
-
-
-
-    ERR_EXPECTED_COMMA_SYM          = 100,
-    ERR_EXPECTED_COLON_SYM          = 101,
-    ERR_EXPECTED_LPAREN_SYM         = 102,
-    ERR_EXPECTED_RPAREN_SYM         = 103,
-    ERR_EXPECTED_IDENT_SYM          = 104,
-    ERR_EXPECTED_LBRACK_SYM         = 106,
-    ERR_EXPECTED_RBRACK_SYM         = 107,
-    ERR_EXPECTED_ASSIGN_SYM         = 108,  
-    ERR_EXPECTED_THEN_SYM           = 109,
-    ERR_EXPECTED_OF_SYM             = 110,
-    ERR_EXPECTED_END_SYM            = 111,
-    ERR_EXPECTED_WHEN_SYM           = 112,
-    ERR_EXPECTED_DO_SYM             = 113,
-    ERR_EXPECTED_UNTIL_SYM          = 114,
-    ERR_EXPECTED_TO_SYM             = 115,
-    ERR_EXPECTED_EQ_SYM             = 116,
-    ERR_EXPECTED_BEGIN_SYM          = 117,
-    ERR_EXPECTED_SEMIKOLON_SYM      = 118,
-
-
-
+   
 
 
 
@@ -279,12 +280,12 @@ struct Annotation {
     Annotation      *next;
     AnnotationType  type;
 
+    CompileMsgId    msgId;
+
     char           fileName[ MAX_FILE_PATH_SIZE ];
     unsigned       srcLineNum;
     unsigned       srcLineCol;
     unsigned       length;
-
-    unsigned       errorId;
 
     
 
@@ -421,103 +422,106 @@ struct ItemDesc {
 // Command line processing.
 //
 //----------------------------------------------------------------------------------------
-CmdLineResult   processCmdLineOptions( int argc, char *argv[ ] );
+bool                processCmdLineOptions( int argc, char *argv[ ] );
 
-const char      *getSourceFile( );
-const char      *getLogFile( );
-const char      *getObjectFile( );
-const char      *getAsmFile( );
-bool            getVerboseFlag( );
+const char          *getSourceFile( );
+const char          *getLogFile( );
+const char          *getObjectFile( );
+const char          *getAsmFile( );
+bool                getVerboseFlag( );
 
 //----------------------------------------------------------------------------------------
 // Memory arenas.
 //
 //----------------------------------------------------------------------------------------
-struct Arena    *arenaCreate( size_t blockSize );
-void            arenaDestroy( struct Arena *arena );
-void            arenaReset( struct Arena *arena );
-void            *arenaAlloc( struct Arena *arena, size_t size, uint8_t initByte = 0 );
+struct Arena        *arenaCreate( size_t blockSize );
+void                arenaDestroy( struct Arena *arena );
+void                arenaReset( struct Arena *arena );
+
+void                *arenaAlloc( struct Arena *arena, 
+                                 size_t size, 
+                                 uint8_t initByte = 0 );
 
 //----------------------------------------------------------------------------------------
 // Annotation management.
 //
 //----------------------------------------------------------------------------------------
-void            annotationsInit( );
-void            annotationsDone( );
+void                annotationsInit( );
+void                annotationsDone( );
 
-void compErr( unsigned errorId, 
-              unsigned srcLineNum,
-              unsigned srcLineColumn,
-              unsigned length, 
-              const char *message );
+void                fatalErr( unsigned errorId,
+                              unsigned srcLineNum,
+                              unsigned srcLineCol,
+                              unsigned length,
+                              const char *message );
 
-void compWarn( unsigned errorId, 
-               unsigned srcLineNum,
-               unsigned srcLineColumn,
-               unsigned length, 
-               const char *message );    
+void                compErr( unsigned errorId, 
+                             unsigned srcLineNum,
+                             unsigned srcLineColumn,
+                             unsigned length, 
+                             const char *message );
 
-void compNote( unsigned errorId, 
-               unsigned srcLineNum,
-               unsigned srcLineColumn,
-               unsigned length, 
-               const char *message );
+void                compWarn( unsigned errorId, 
+                              unsigned srcLineNum,
+                              unsigned srcLineColumn,
+                              unsigned length, 
+                              const char *message );    
 
-void compInfo( unsigned errorId, 
-               unsigned srcLineNum,
-               unsigned srcLineColumn,
-               unsigned length, 
-               const char *message );
+void                compNote( unsigned errorId, 
+                              unsigned srcLineNum,
+                              unsigned srcLineColumn,
+                              unsigned length, 
+                              const char *message );
 
-unsigned       annotationsGetCount( );
-unsigned       annotationsGetErrorCount( );
-unsigned       annotationsGetWarningCount( );
-unsigned       annotationsGetNoteCount( );
-unsigned       annotationsGetInfoCount( );
+unsigned            annotationsGetCount( );
+unsigned            annotationsGetErrorCount( );
+unsigned            annotationsGetWarningCount( );
+unsigned            annotationsGetNoteCount( );
+unsigned            annotationsGetInfoCount( );
 
-const Annotation *annotationsGetFirst( );
-
-//----------------------------------------------------------------------------------------
-//
-//
-//----------------------------------------------------------------------------------------
-void            openSrcFile( const char *filePath );
-void            closeSrcFile( );
-
-const char      *srcFileGetPath( );
-const char      *srcFileGetName( );
-
-char            srcFileGetChar( );
-unsigned        srcFileGetLineNum( );
-unsigned        srcFileGetCharIndex( );
+const Annotation    *annotationsGetFirst( );
 
 //----------------------------------------------------------------------------------------
-//
+// Source file.
 //
 //----------------------------------------------------------------------------------------
-void            initScanner( );
-void            nextToken( );
-TokenId         tokenId( );
-bool            isToken( TokenId  id );
+void                openSrcFile( const char *filePath );
+void                closeSrcFile( );
+
+const char          *srcFileGetPath( );
+const char          *srcFileGetName( );
+
+char                srcFileGetChar( );
+unsigned            srcFileGetLineNum( );
+unsigned            srcFileGetCharIndex( );
 
 //----------------------------------------------------------------------------------------
-//
-//
-//----------------------------------------------------------------------------------------
-ScopeDesc       *makeScopeDesc( );
-ObjDesc         *makeObjDesc( );
-TypeDesc        *makeTypeDesc( );
-char            *makeStr( const char *inputStr );
-
-void            freeScopeDesc( ScopeDesc *scopeDesc );
-void            freeObjDesc( ObjDesc *objDesc );
-void            freeTypeDesc( TypeDesc *typeDesc ); 
-
-void            addToScope( ScopeDesc *scopeDesc, ObjDesc *objDesc );
-
-//----------------------------------------------------------------------------------------
-//
+// Scanner.
 //
 //----------------------------------------------------------------------------------------
-void            initParser( );
-void            parse( );
+void                initScanner( );
+void                nextToken( );
+TokenId             tokenId( );
+bool                isToken( TokenId  id );
+
+//----------------------------------------------------------------------------------------
+// Scopes.
+//
+//----------------------------------------------------------------------------------------
+ScopeDesc           *makeScopeDesc( );
+ObjDesc             *makeObjDesc( );
+TypeDesc            *makeTypeDesc( );
+char                *makeStr( const char *inputStr );
+
+void                freeScopeDesc( ScopeDesc *scopeDesc );
+void                freeObjDesc( ObjDesc *objDesc );
+void                freeTypeDesc( TypeDesc *typeDesc ); 
+
+void                addToScope( ScopeDesc *scopeDesc, ObjDesc *objDesc );
+
+//----------------------------------------------------------------------------------------
+// Parser.
+//
+//----------------------------------------------------------------------------------------
+void                initParser( );
+void                parse( );

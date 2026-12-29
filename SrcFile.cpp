@@ -66,7 +66,7 @@ void openSrcFile( const char *filePath ) {
 
     if ( sep != nullptr ) {
 
-        size_t len = ( sep - filePath ) + 1;
+        size_t len = static_cast<size_t>(( sep - filePath ) + 1 );
 
         snprintf( srcFilePath, sizeof( srcFilePath ), "%.*s",
                   static_cast<int>( len ), filePath );

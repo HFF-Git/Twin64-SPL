@@ -29,6 +29,10 @@
 //----------------------------------------------------------------------------------------
 namespace {
 
+//----------------------------------------------------------------------------------------
+// Local variables.
+//
+//----------------------------------------------------------------------------------------
 Arena       *annotationArena = nullptr;
 Annotation  *annotationFirst = nullptr;
 Annotation  *annotationLast  = nullptr;
@@ -42,17 +46,17 @@ unsigned    infoCount        = 0;
 //----------------------------------------------------------------------------------------
 // Add an annotation.
 //
+// ??? we cannot add the file name all the time, also messages should be 
+// dynamically allocated.
 //----------------------------------------------------------------------------------------
 void addAnnotation( AnnotationType type,
-
-                    unsigned errorId,
+                    CompileMsgId msgId,
                     unsigned srcLineNum,
                     unsigned srcLineCol,
                     unsigned length,
                     const char *message ) {
 
     Annotation *ann = static_cast<Annotation *>(
-
         arenaAlloc( annotationArena, sizeof( Annotation )));
 
     if ( ann == nullptr ) {
@@ -60,37 +64,23 @@ void addAnnotation( AnnotationType type,
         fprintf( stderr, "Fatal error: cannot allocate annotation\n" );
 
         exit( 1 );
-
     }
 
-    ann->type    = type;
+    ann -> type         = type;
+    ann -> msgId        = msgId;
+    ann -> srcLineNum   = srcLineNum;
+    ann -> srcLineCol   = srcLineCol;
+    ann -> length       = length;
+    
+    snprintf( ann -> fileName, sizeof( ann -> fileName ), "%s",  srcFileGetName( ));
 
-    ann->srcLineNum = srcLineNum;
-    ann->srcLineCol = srcLineCol;
-    ann->length  = length;
-    ann->errorId = errorId;
+    // snprintf( ann -> message, sizeof( ann -> message ), "%s", message );
 
-    snprintf( ann->fileName, sizeof( ann->fileName ), "%s",
-
-              srcFileGetName( ));
-
-    // snprintf( ann->message, sizeof( ann->message ), "%s", message );
-
-    // Append annotation to list.
-
-    if ( annotationFirst == nullptr ) {
-
-        annotationFirst = ann;
-    }
-    else {
-
-        annotationLast->next = ann;
-    }
+    if ( annotationFirst == nullptr )   annotationFirst = ann;
+    else                                annotationLast -> next = ann;
 
     annotationLast = ann;
     annotationCount++;
-
-    // Update counters.
 
     switch ( type ) {
 
@@ -140,59 +130,59 @@ void annotationsDone( ) {
 }
 
 //----------------------------------------------------------------------------------------
+// Fatal error.
+//
+//----------------------------------------------------------------------------------------
+void fatalErr( CompileMsgId id,
+               unsigned srcLineNum,
+               unsigned srcLineCol,
+               unsigned length,
+               const char *message ) {
+
+    // ??? we just print out a fatal error message and quit.
+}
+
+//----------------------------------------------------------------------------------------
 // Add compiler error.
 //
 //----------------------------------------------------------------------------------------
-void compErr( unsigned errorId,
+void compErr( CompileMsgId id,
               unsigned srcLineNum,
               unsigned srcLineCol,
               unsigned length,
               const char *message ) {
 
-    addAnnotation( ANN_ERROR, errorId, srcLineNum, srcLineCol, length, message );
+    addAnnotation( ANN_ERROR, id, srcLineNum, srcLineCol, length, message );
 }
 
 //----------------------------------------------------------------------------------------
 // Add compiler warning.
 //
 //----------------------------------------------------------------------------------------
-void compWarn( unsigned errorId,
+void compWarn( CompileMsgId id,
                unsigned srcLineNum,
-              unsigned srcLineCol,
+               unsigned srcLineCol,
                unsigned length,
                const char *message ) {
 
-    addAnnotation( ANN_WARNING, errorId, srcLineNum, srcLineCol, length, message );
+    addAnnotation( ANN_WARNING, id, srcLineNum, srcLineCol, length, message );
 }
 
 //----------------------------------------------------------------------------------------
 // Add compiler note.
 //
 //----------------------------------------------------------------------------------------
-void compNote( unsigned errorId,
+void compNote( CompileMsgId id,
                unsigned srcLineNum,
-              unsigned srcLineCol,
+               unsigned srcLineCol,
                unsigned length,
                const char *message ) {
 
-    addAnnotation( ANN_NOTE, errorId, srcLineNum, srcLineCol, length, message );
+    addAnnotation( ANN_NOTE, id, srcLineNum, srcLineCol, length, message );
 }
 
 //----------------------------------------------------------------------------------------
-// Add compiler information.
-//
-//----------------------------------------------------------------------------------------
-void compInfo( unsigned errorId,
-               unsigned srcLineNum,
-              unsigned srcLineCol,
-               unsigned length,
-               const char *message ) {
-
-    addAnnotation( ANN_INFO, errorId, srcLineNum, srcLineCol, length, message );
-}
-
-//----------------------------------------------------------------------------------------
-// Return number of annotations.
+// Getters.
 //
 //----------------------------------------------------------------------------------------
 unsigned annotationsGetCount( ) {
@@ -200,20 +190,11 @@ unsigned annotationsGetCount( ) {
     return( annotationCount );
 }
 
-//----------------------------------------------------------------------------------------
-// Return annotation by index.
-//
-//----------------------------------------------------------------------------------------
 const Annotation *annotationsGetFirst( ) {
 
     return( annotationFirst );
 }
 
-//----------------------------------------------------------------------------------------
-//
-// Return diagnostic counters.
-//
-//----------------------------------------------------------------------------------------
 unsigned annotationsGetErrorCount( ) {
 
     return( errorCount );

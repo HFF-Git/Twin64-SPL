@@ -152,7 +152,7 @@ const CmdLineOptions *findOption( const char *name, size_t nameLen ) {
 // Process command line options.
 //
 //----------------------------------------------------------------------------------------
-CmdLineResult processCmdLineOptions( int argc, char *argv[ ] ) {
+bool processCmdLineOptions( int argc, char *argv[ ] ) {
 
     bool optionsEnabled = true;
 
@@ -186,7 +186,7 @@ CmdLineResult processCmdLineOptions( int argc, char *argv[ ] ) {
             if ( opt == nullptr ) {
 
                 fprintf( stderr, "Unknown option '%s'\n", arg );
-                return( CMD_LINE_ERROR );
+                return( false );
             }
 
             const char *optArg = nullptr;
@@ -205,21 +205,21 @@ CmdLineResult processCmdLineOptions( int argc, char *argv[ ] ) {
 
                     fprintf( stderr, "Option '--%s' requires an argument\n",
                              opt -> name );
-                    return( CMD_LINE_ERROR );
+                    return( false );
                 }
 
                 if ( optArg[ 0 ] == '\0' ) {
 
                     fprintf( stderr, "Option '--%s' requires an argument\n",
                              opt -> name );
-                    return( CMD_LINE_ERROR );
+                    return( false );
                 }
             }
             else if ( eq != nullptr ) {
 
                 fprintf( stderr, "Option '--%s' does not accept an argument\n",
                          opt -> name );
-                return( CMD_LINE_ERROR );
+                return( false );
             }
 
             switch ( opt -> val ) {
@@ -227,14 +227,14 @@ CmdLineResult processCmdLineOptions( int argc, char *argv[ ] ) {
                 case CL_ARG_VAL_HELP: {
 
                     printHelp( );
-                    return( CMD_LINE_HELP );
+                    return( false );
 
                 } break;
 
                 case CL_ARG_VAL_VERSION: {
 
                     printVersion( );
-                    return( CMD_LINE_VERSION );
+                    return( false );
 
                 } break;
 
@@ -246,25 +246,37 @@ CmdLineResult processCmdLineOptions( int argc, char *argv[ ] ) {
 
                 case CL_ARG_VAL_LOG_FILE: {
 
-                    if ( !copyFileName( logFileName, optArg )) return( CMD_LINE_ERROR );
+                    if ( !copyFileName( logFileName, optArg )) {
+
+                        return( false );
+                    }
 
                 } break;
 
                 case CL_ARG_VAL_OBJECT_FILE: {
 
-                    if ( !copyFileName( objectFileName, optArg )) return( CMD_LINE_ERROR );
+                    if ( !copyFileName( objectFileName, optArg )) { 
+                        
+                        return( false );
+                    }
 
                 } break;
 
                 case CL_ARG_VAL_ASM_FILE: {
 
-                    if ( !copyFileName( asmFileName, optArg )) return( CMD_LINE_ERROR );
+                    if ( !copyFileName( asmFileName, optArg )) {
+                        
+                        return( false );
+                    }
 
                 } break;
 
                 case CL_ARG_VAL_LIST_FILE: {
 
-                    if ( !copyFileName( listFileName, optArg )) return( CMD_LINE_ERROR );
+                    if ( !copyFileName( listFileName, optArg )) {
+                        
+                        return( false );
+                    }
 
                 } break;
             }
@@ -275,20 +287,20 @@ CmdLineResult processCmdLineOptions( int argc, char *argv[ ] ) {
         if ( sourceFileName[ 0 ] != '\0' ) {
 
             fprintf( stderr, "Only one source file is allowed\n" );
-            return( CMD_LINE_ERROR );
+            return( false );
         }
 
-        if ( !copyFileName( sourceFileName, arg )) return( CMD_LINE_ERROR );
+        if ( !copyFileName( sourceFileName, arg )) return( false );
     }
 
     if ( sourceFileName[ 0 ] == '\0' ) {
 
         fprintf( stderr, "No source file specified\n\n" );
         printHelp( );
-        return( CMD_LINE_ERROR );
+        return( false );
     }
 
-    return( CMD_LINE_OK );
+    return( true );
 }
 
 //----------------------------------------------------------------------------------------
