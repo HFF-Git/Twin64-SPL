@@ -1,13 +1,13 @@
 //----------------------------------------------------------------------------------------
 //
-//  T64SPL - A compiler for Twin64 - Version
+//  T64SPL - A compiler for Twin64 - Version Data
 //
 //----------------------------------------------------------------------------------------
 // ...
 //
 //----------------------------------------------------------------------------------------
 //
-// T64SPL - A compiler for Twin64 - Version
+// T64SPL - A compiler for Twin64 - Version Data
 // Copyright (C) 2026 - 2027 Helmut Fieres
 //
 // This program is free software: you can redistribute it and/or modify it under

@@ -151,8 +151,9 @@ const CmdLineOptions *findOption( const char *name, size_t nameLen ) {
 //----------------------------------------------------------------------------------------
 // Process command line options.
 //
+// ??? use throw...
 //----------------------------------------------------------------------------------------
-bool processCmdLineOptions( int argc, char *argv[ ] ) {
+void processCmdLineOptions( int argc, char *argv[ ] ) {
 
     bool optionsEnabled = true;
 
@@ -186,7 +187,7 @@ bool processCmdLineOptions( int argc, char *argv[ ] ) {
             if ( opt == nullptr ) {
 
                 fprintf( stderr, "Unknown option '%s'\n", arg );
-                return( false );
+                throw( ERR_CMD_LINE_ERROR );
             }
 
             const char *optArg = nullptr;
@@ -205,21 +206,21 @@ bool processCmdLineOptions( int argc, char *argv[ ] ) {
 
                     fprintf( stderr, "Option '--%s' requires an argument\n",
                              opt -> name );
-                    return( false );
+                    throw( ERR_CMD_LINE_ERROR );
                 }
 
                 if ( optArg[ 0 ] == '\0' ) {
 
                     fprintf( stderr, "Option '--%s' requires an argument\n",
                              opt -> name );
-                    return( false );
+                    throw( ERR_CMD_LINE_ERROR );
                 }
             }
             else if ( eq != nullptr ) {
 
                 fprintf( stderr, "Option '--%s' does not accept an argument\n",
                          opt -> name );
-                return( false );
+                throw( ERR_CMD_LINE_ERROR );
             }
 
             switch ( opt -> val ) {
@@ -227,14 +228,14 @@ bool processCmdLineOptions( int argc, char *argv[ ] ) {
                 case CL_ARG_VAL_HELP: {
 
                     printHelp( );
-                    return( false );
+                    throw( NO_ERR );
 
                 } break;
 
                 case CL_ARG_VAL_VERSION: {
 
                     printVersion( );
-                    return( false );
+                    throw( NO_ERR );
 
                 } break;
 
@@ -248,7 +249,7 @@ bool processCmdLineOptions( int argc, char *argv[ ] ) {
 
                     if ( !copyFileName( logFileName, optArg )) {
 
-                        return( false );
+                        throw( ERR_CMD_LINE_ERROR );
                     }
 
                 } break;
@@ -257,7 +258,7 @@ bool processCmdLineOptions( int argc, char *argv[ ] ) {
 
                     if ( !copyFileName( objectFileName, optArg )) { 
                         
-                        return( false );
+                        throw( ERR_CMD_LINE_ERROR );
                     }
 
                 } break;
@@ -266,7 +267,7 @@ bool processCmdLineOptions( int argc, char *argv[ ] ) {
 
                     if ( !copyFileName( asmFileName, optArg )) {
                         
-                        return( false );
+                        throw( ERR_CMD_LINE_ERROR );
                     }
 
                 } break;
@@ -275,7 +276,7 @@ bool processCmdLineOptions( int argc, char *argv[ ] ) {
 
                     if ( !copyFileName( listFileName, optArg )) {
                         
-                        return( false );
+                        throw( ERR_CMD_LINE_ERROR );
                     }
 
                 } break;
@@ -287,20 +288,18 @@ bool processCmdLineOptions( int argc, char *argv[ ] ) {
         if ( sourceFileName[ 0 ] != '\0' ) {
 
             fprintf( stderr, "Only one source file is allowed\n" );
-            return( false );
+            throw( ERR_CMD_LINE_ERROR );
         }
 
-        if ( !copyFileName( sourceFileName, arg )) return( false );
+        if ( !copyFileName( sourceFileName, arg )) throw( ERR_CMD_LINE_ERROR );
     }
 
     if ( sourceFileName[ 0 ] == '\0' ) {
 
         fprintf( stderr, "No source file specified\n\n" );
         printHelp( );
-        return( false );
+        throw( ERR_CMD_LINE_ERROR );
     }
-
-    return( true );
 }
 
 //----------------------------------------------------------------------------------------

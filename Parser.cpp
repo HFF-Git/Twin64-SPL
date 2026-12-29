@@ -44,7 +44,7 @@ void parseProcedureCall( ItemDesc *item );
 
 
 //----------------------------------------------------------------------------------------
-void parserError( CompileErrors errId ) {
+void parserError( AnnotationId errId ) {
 
 // ??? link annotate functions...
 }
@@ -55,7 +55,7 @@ void parserWarning( ) {
 }
 
 //----------------------------------------------------------------------------------------
-void acceptSymbol( TokenId tokId, CompileErrors err ) {
+void acceptSymbol( TokenId tokId, AnnotationId err ) {
 
     if ( tokenId( ) == tokId ) nextToken( );
     else parserError( err );
@@ -1161,7 +1161,7 @@ void setupCompEnv( ) {
 //
 //
 //----------------------------------------------------------------------------------------
-void parserInit( ) {
+void initParser( ) {
 
 
 }

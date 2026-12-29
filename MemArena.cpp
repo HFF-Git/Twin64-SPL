@@ -67,7 +67,6 @@ ArenaBlock *newArenaBlock( size_t size ) {
 
 }; // namespace
 
-
 //----------------------------------------------------------------------------------------
 //
 // Arena descriptor.
@@ -84,7 +83,7 @@ struct Arena {
 // Create arena.
 //
 //----------------------------------------------------------------------------------------
-Arena *arenaCreate( size_t blockSize ) {
+Arena *createArena( size_t blockSize ) {
 
     Arena *arena = static_cast<Arena *>( malloc( sizeof( Arena )));
 
@@ -102,10 +101,10 @@ Arena *arenaCreate( size_t blockSize ) {
 }
 
 //----------------------------------------------------------------------------------------
-// Destroy arena.
+// Release an arena.
 //
 //----------------------------------------------------------------------------------------
-void arenaDestroy( Arena *arena ) {
+void releaseArena( Arena *arena ) {
 
     if ( arena == nullptr ) return;
 
@@ -113,7 +112,7 @@ void arenaDestroy( Arena *arena ) {
 
     while ( block != nullptr ) {
 
-        ArenaBlock *next = block->next;
+        ArenaBlock *next = block -> next;
 
         free( block );
         block = next;
@@ -126,7 +125,7 @@ void arenaDestroy( Arena *arena ) {
 // Reset arena.
 //
 //----------------------------------------------------------------------------------------
-void arenaReset( Arena *arena ) {
+void resetArena( Arena *arena ) {
 
     if ( arena == nullptr ) return;
 
@@ -156,7 +155,7 @@ void *arenaAlloc( Arena *arena, size_t size, uint8_t initByte ) {
 
     while ( true ) {
 
-        if (( block != nullptr ) && ( block->size - block -> used >= size )) {
+        if (( block != nullptr ) && ( block -> size - block -> used >= size )) {
 
             void *ptr = block -> data + block -> used;
 

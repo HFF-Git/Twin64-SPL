@@ -74,15 +74,24 @@
 //
 //
 //----------------------------------------------------------------------------------------
-const int MAX_TOKEN_NAME     = 32;
-const int MAX_FILE_PATH_SIZE = 256;
-const int MAX_TOKEN_STR_SIZE = 256;
+constexpr int   MAX_TOKEN_NAME      = 32;
+constexpr int   MAX_SRC_FILES       = 16;
+constexpr int   MAX_FILE_PATH_SIZE  = 256;
+constexpr int   MAX_TOKEN_STR_SIZE  = 256;
 
 //----------------------------------------------------------------------------------------
-// Annotation message Id. The compiler prints errors, warnings and notes. 
+// Annotations.
 //
 //----------------------------------------------------------------------------------------
-enum CompileMsgId : unsigned {
+enum AnnotationType : unsigned {
+
+    ANN_ERROR,
+    ANN_WARNING,
+    ANN_NOTE,
+    ANN_INFO
+};
+
+enum AnnotationId : unsigned {
 
     NO_ERR                          = 0,
     NO_WARN                         = 0,
@@ -97,8 +106,7 @@ enum CompileMsgId : unsigned {
     ERR_INVALID_HEX_ESCAPE          = 6,
     ERR_EXPECTED_CLOSING_QUOTE      = 7,
     ERR_INVALID_CHAR_IN_IDENT       = 8,
-
-
+    ERR_UNTERMINATED_COMMENT        = 9,
 
     ERR_EXPECTED_COMMA_SYM          = 100,
     ERR_EXPECTED_COLON_SYM          = 101,
@@ -117,11 +125,9 @@ enum CompileMsgId : unsigned {
     ERR_EXPECTED_TO_SYM             = 115,
     ERR_EXPECTED_EQ_SYM             = 116,
     ERR_EXPECTED_BEGIN_SYM          = 117,
-    ERR_EXPECTED_SEMIKOLON_SYM      = 118,
+    ERR_EXPECTED_SEMIKOLON_SYM      = 118
 
-
-
-}:
+};
 
 //----------------------------------------------------------------------------------------
 //
@@ -202,9 +208,6 @@ enum TokenId {
     
 };
 
-
-
-
 enum ScopeDescType {
 
     SCOPE_DESC_NONE,
@@ -244,60 +247,27 @@ enum ItemDescType {
 };
 
 //----------------------------------------------------------------------------------------
-//
-//
-//----------------------------------------------------------------------------------------
-// ??? annotation 
-
-
-enum CompileErrors {
-
-   
-
-
-
-
-    
-
-
-};
-
-
-//----------------------------------------------------------------------------------------
-// Annotations.
-//
-//----------------------------------------------------------------------------------------
-enum AnnotationType {
-
-    ANN_ERROR,
-    ANN_WARNING,
-    ANN_NOTE,
-    ANN_INFO
-};
-
-struct Annotation {
-
-    Annotation      *next;
-    AnnotationType  type;
-
-    CompileMsgId    msgId;
-
-    char           fileName[ MAX_FILE_PATH_SIZE ];
-    unsigned       srcLineNum;
-    unsigned       srcLineCol;
-    unsigned       length;
-
-    
-
-    //  char           message[ MAX_ERROR_MESSAGE_SIZE ];
-};
-
-//----------------------------------------------------------------------------------------
 // Forwards.
 //
 //----------------------------------------------------------------------------------------
 struct ObjDesc;
 struct ScopeDesc;
+
+//----------------------------------------------------------------------------------------
+//
+//
+//----------------------------------------------------------------------------------------
+struct Annotation {
+
+    Annotation      *next;
+    AnnotationType  type;
+    AnnotationId    id;
+
+    unsigned        srcFileIndex;
+    unsigned        srcLineNum;
+    unsigned        srcLineCol;
+    char            *msgStr;
+};
 
 //----------------------------------------------------------------------------------------
 //
@@ -422,7 +392,7 @@ struct ItemDesc {
 // Command line processing.
 //
 //----------------------------------------------------------------------------------------
-bool                processCmdLineOptions( int argc, char *argv[ ] );
+void                processCmdLineOptions( int argc, char *argv[ ] );
 
 const char          *getSourceFile( );
 const char          *getLogFile( );
@@ -434,44 +404,26 @@ bool                getVerboseFlag( );
 // Memory arenas.
 //
 //----------------------------------------------------------------------------------------
-struct Arena        *arenaCreate( size_t blockSize );
-void                arenaDestroy( struct Arena *arena );
-void                arenaReset( struct Arena *arena );
+struct Arena        *createArena( size_t blockSize );
+void                releaseArena( struct Arena *arena );
+void                resetArena( struct Arena *arena );
 
 void                *arenaAlloc( struct Arena *arena, 
                                  size_t size, 
                                  uint8_t initByte = 0 );
 
 //----------------------------------------------------------------------------------------
-// Annotation management.
+// Annotations.
 //
 //----------------------------------------------------------------------------------------
-void                annotationsInit( );
-void                annotationsDone( );
+void                initAnnotations( );
 
-void                fatalErr( unsigned errorId,
-                              unsigned srcLineNum,
-                              unsigned srcLineCol,
-                              unsigned length,
-                              const char *message );
-
-void                compErr( unsigned errorId, 
-                             unsigned srcLineNum,
-                             unsigned srcLineColumn,
-                             unsigned length, 
-                             const char *message );
-
-void                compWarn( unsigned errorId, 
-                              unsigned srcLineNum,
-                              unsigned srcLineColumn,
-                              unsigned length, 
-                              const char *message );    
-
-void                compNote( unsigned errorId, 
-                              unsigned srcLineNum,
-                              unsigned srcLineColumn,
-                              unsigned length, 
-                              const char *message );
+void                addAnnotation( AnnotationType type,
+                                   AnnotationId id,
+                                   unsigned srcFileIndex,
+                                   unsigned srcLineNum,
+                                   unsigned srcLineCol,
+                                   const char *message = nullptr );
 
 unsigned            annotationsGetCount( );
 unsigned            annotationsGetErrorCount( );
@@ -488,12 +440,13 @@ const Annotation    *annotationsGetFirst( );
 void                openSrcFile( const char *filePath );
 void                closeSrcFile( );
 
+unsigned            currentSrcFile( );
 const char          *srcFileGetPath( );
 const char          *srcFileGetName( );
+unsigned            srcFileGetLineNum( );
+unsigned            srcFileGetLinePos( );
 
 char                srcFileGetChar( );
-unsigned            srcFileGetLineNum( );
-unsigned            srcFileGetCharIndex( );
 
 //----------------------------------------------------------------------------------------
 // Scanner.
@@ -508,6 +461,8 @@ bool                isToken( TokenId  id );
 // Scopes.
 //
 //----------------------------------------------------------------------------------------
+void                initScopes( );
+
 ScopeDesc           *makeScopeDesc( );
 ObjDesc             *makeObjDesc( );
 TypeDesc            *makeTypeDesc( );

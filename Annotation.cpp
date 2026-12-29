@@ -33,6 +33,8 @@ namespace {
 // Local variables.
 //
 //----------------------------------------------------------------------------------------
+constexpr   size_t ANN_AREA_BLOCK_SIZE = 16 * 1024;
+
 Arena       *annotationArena = nullptr;
 Annotation  *annotationFirst = nullptr;
 Annotation  *annotationLast  = nullptr;
@@ -44,16 +46,77 @@ unsigned    noteCount        = 0;
 unsigned    infoCount        = 0;
 
 //----------------------------------------------------------------------------------------
+// Annotation messages.
+//
+//----------------------------------------------------------------------------------------
+struct AnnotationMsg {
+
+    AnnotationId id;
+    const char   *str;
+};
+
+AnnotationMsg msgTab[ ] = {
+
+    {   .id = NO_ERR, .str = "No error" },
+   
+    {   .id = ERR_CMD_LINE_ERROR, 
+        .str = "Command line error" },
+
+    {   .id = ERR_FILE_NOT_FOUND, 
+        .str = "File not found"     },
+
+    {   .id = ERR_STRING_TOO_LONG, 
+        .str = "String too long" },
+
+    {   .id = ERR_INVALID_UNICODE_ESCAPE, 
+        .str = "Invalid unicode escape" },
+
+    {   .id = ERR_INVALID_NUM, 
+        .str = "Invalid numeric value" },
+
+    {   .id = ERR_INVALID_HEX_ESCAPE, 
+        .str = "Invalid HEX escape sequence" },
+
+    {   .id = ERR_EXPECTED_CLOSING_QUOTE, 
+        .str = "Expected a closing quote" },
+
+    {   .id = ERR_INVALID_CHAR_IN_IDENT, 
+        .str = "Invalid character in source text" },
+
+    {   .id = ERR_UNTERMINATED_COMMENT, 
+        .str = "Comment not terminated" },
+
+};
+
+}; // namespace
+
+//----------------------------------------------------------------------------------------
+// Initialize annotation module.
+//
+//----------------------------------------------------------------------------------------
+void initAnnotations( ) {
+
+    arenaAlloc( annotationArena, ANN_AREA_BLOCK_SIZE, 0 );
+    
+    annotationFirst = nullptr;
+    annotationLast  = nullptr;
+
+    annotationCount = 0;
+    errorCount   = 0;
+    warningCount = 0;
+    noteCount    = 0;
+    infoCount    = 0;
+}
+
+//----------------------------------------------------------------------------------------
 // Add an annotation.
 //
-// ??? we cannot add the file name all the time, also messages should be 
-// dynamically allocated.
 //----------------------------------------------------------------------------------------
 void addAnnotation( AnnotationType type,
-                    CompileMsgId msgId,
+                    AnnotationId id,
+                    unsigned srcFileIndex,
                     unsigned srcLineNum,
                     unsigned srcLineCol,
-                    unsigned length,
                     const char *message ) {
 
     Annotation *ann = static_cast<Annotation *>(
@@ -67,15 +130,20 @@ void addAnnotation( AnnotationType type,
     }
 
     ann -> type         = type;
-    ann -> msgId        = msgId;
+    ann -> id           = id;
+    ann -> srcFileIndex = srcFileIndex;
     ann -> srcLineNum   = srcLineNum;
     ann -> srcLineCol   = srcLineCol;
-    ann -> length       = length;
-    
-    snprintf( ann -> fileName, sizeof( ann -> fileName ), "%s",  srcFileGetName( ));
 
-    // snprintf( ann -> message, sizeof( ann -> message ), "%s", message );
+    if ( message != nullptr ) {
 
+        ann -> msgStr = static_cast<char *>(
+            arenaAlloc( annotationArena, strlen( message + 1 )));
+
+        strcpy( ann -> msgStr, message );
+    }
+    else ann -> msgStr = nullptr;
+   
     if ( annotationFirst == nullptr )   annotationFirst = ann;
     else                                annotationLast -> next = ann;
 
@@ -91,95 +159,10 @@ void addAnnotation( AnnotationType type,
     }
 }
 
-}; // namespace
-
-//----------------------------------------------------------------------------------------
-// Initialize annotation module.
-//
-//----------------------------------------------------------------------------------------
-void annotationsInit( Arena *arena ) {
-
-    annotationArena = arena;
-    annotationFirst = nullptr;
-    annotationLast  = nullptr;
-
-    annotationCount = 0;
-    errorCount   = 0;
-    warningCount = 0;
-    noteCount    = 0;
-    infoCount    = 0;
-}
-
 //----------------------------------------------------------------------------------------
 //
-// Release annotation storage.
 //
 //----------------------------------------------------------------------------------------
-void annotationsDone( ) {
-
-    annotationFirst     = nullptr;
-    annotationLast      = nullptr;
-    annotationCount     = 0;
-
-    errorCount          = 0;
-    warningCount        = 0;
-    noteCount           = 0;
-    infoCount           = 0;
-
-    arenaDestroy( annotationArena );
-}
-
-//----------------------------------------------------------------------------------------
-// Fatal error.
-//
-//----------------------------------------------------------------------------------------
-void fatalErr( CompileMsgId id,
-               unsigned srcLineNum,
-               unsigned srcLineCol,
-               unsigned length,
-               const char *message ) {
-
-    // ??? we just print out a fatal error message and quit.
-}
-
-//----------------------------------------------------------------------------------------
-// Add compiler error.
-//
-//----------------------------------------------------------------------------------------
-void compErr( CompileMsgId id,
-              unsigned srcLineNum,
-              unsigned srcLineCol,
-              unsigned length,
-              const char *message ) {
-
-    addAnnotation( ANN_ERROR, id, srcLineNum, srcLineCol, length, message );
-}
-
-//----------------------------------------------------------------------------------------
-// Add compiler warning.
-//
-//----------------------------------------------------------------------------------------
-void compWarn( CompileMsgId id,
-               unsigned srcLineNum,
-               unsigned srcLineCol,
-               unsigned length,
-               const char *message ) {
-
-    addAnnotation( ANN_WARNING, id, srcLineNum, srcLineCol, length, message );
-}
-
-//----------------------------------------------------------------------------------------
-// Add compiler note.
-//
-//----------------------------------------------------------------------------------------
-void compNote( CompileMsgId id,
-               unsigned srcLineNum,
-               unsigned srcLineCol,
-               unsigned length,
-               const char *message ) {
-
-    addAnnotation( ANN_NOTE, id, srcLineNum, srcLineCol, length, message );
-}
 
 //----------------------------------------------------------------------------------------
 // Getters.
@@ -208,9 +191,4 @@ unsigned annotationsGetWarningCount( ) {
 unsigned annotationsGetNoteCount( ) {
 
     return( noteCount );
-}
-
-unsigned annotationsGetInfoCount( ) {
-
-    return( infoCount );
 }

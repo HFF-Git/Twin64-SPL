@@ -24,12 +24,29 @@
 #include "Compiler.h"
 
 //----------------------------------------------------------------------------------------
-//
+// Compiler driver.
 //
 //----------------------------------------------------------------------------------------
 int main( int argc, char* argv[ ] ) {
 
-    if ( ! processCmdLineOptions( argc, argv )) return( 1 );
+    try {
+
+        processCmdLineOptions( argc, argv );
+
+        initAnnotations( );
+        openSrcFile( getSourceFile( ));
+        initScanner( );
+        initScopes( );
+        initParser( );
+
+
+
+        closeSrcFile( );
+    }
+    catch ( AnnotationId id ) {
+
+        if ( id != NO_ERR ) return( 1 );
+    }
    
     return( 0 );
 }

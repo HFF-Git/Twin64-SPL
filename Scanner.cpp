@@ -447,6 +447,56 @@ void parseIdent( ) {
     else currentTokStrVal[ 0 ] = '\0';
 }
 
+//----------------------------------------------------------------------------------------
+// Skip comment.
+//
+// Single-line comment: -- ... \n
+// Multi-line comment:  --* ... *--
+//
+//----------------------------------------------------------------------------------------
+void skipComment( ) {
+
+    nextChar( );
+
+    if ( currentChar == '*' ) {
+
+        // Multi-line comment: --* ... *--
+
+        nextChar( );
+
+        while ( currentChar != '\0' ) {
+
+            if ( currentChar == '*' ) {
+
+                nextChar( );
+
+                if ( currentChar == '-' ) {
+
+                    nextChar( );
+
+                    if ( currentChar == '-' ) {
+
+                        nextChar( );
+                        return;
+                    }
+                }
+            }
+            else nextChar( );
+        }
+
+        throw( ERR_UNTERMINATED_COMMENT );
+    }
+    else {
+
+        // Single-line comment: -- ... \n
+
+        while ( currentChar != '\n' && currentChar != '\0' ) {
+
+            nextChar( );
+        }
+    }
+}
+
 }; // namespace
 
 //----------------------------------------------------------------------------------------
@@ -494,196 +544,179 @@ bool isToken( TokenId  id ) {
 //----------------------------------------------------------------------------------------
 void nextToken( ) {
 
-    try {
+    while ( true ) {
 
-        currentTokId = TOK_NIL;
-    
-        while (( currentChar == ' '  ) || ( currentChar == '\n' )) nextChar( );
+        try {
+
+            currentTokId = TOK_NIL;
         
-        if ( isalpha( currentChar )) {
-            
-        parseIdent( );
-        }
-        else if ( isdigit( currentChar )) {
-            
-        parseNum( );
-        }
-        else if ( currentChar == '"' ) {
-            
-            parseString( );
-        }
-        else if ( currentChar == '-' ) {
+            while ( currentChar == ' '  ||
+                    currentChar == '\t' ||
+                    currentChar == '\n' ) {
 
-            nextChar( );
+                nextChar( );
+            }
+            
+            if ( isalpha( currentChar )) {
+                
+                parseIdent( );
+            }
+            else if ( isdigit( currentChar )) {
+                
+                parseNum( );
+            }
+            else if ( currentChar == '"' ) {
+                
+                parseString( );
+            }
             if ( currentChar == '-' ) {
 
                 nextChar( );
-                if ( currentChar == '*' ) {
 
-                    // Multi-line comment: --* ... *--
+                if ( currentChar == '-' ) {
 
+                    skipComment( );
+                    continue;
+                }
+
+                currentTokId = TOK_MINUS;
+                return;
+            }
+            else if ( currentChar == '=' ) {
+
+                nextChar( );
+                if ( currentChar == '=' ) {
+
+                    currentTokId = TOK_EQ;
                     nextChar( );
-                    while ( currentChar != '\0' ) {
-
-                        if ( currentChar == '*' ) {
-
-                            nextChar( );
-                            if ( currentChar == '-' ) {
-
-                                nextChar( );
-                                if ( currentChar == '-' ) {
-
-                                    nextChar( );
-                                    break;
-                                }
-                            }
-                        }
-                        else nextChar( );
-                    }
                 }
-                else {
+                else currentTokId = TOK_EQUAL;
+            }
+            else if ( currentChar == '!' ) {
 
-                    // Single-line comment: -- ... \n
+                nextChar( );
+                if ( currentChar == '=' ) {
 
-                    while ( currentChar != '\n' && currentChar != '\0' ) nextChar( );
+                    currentTokId   = TOK_NE;
+                    nextChar( );
                 }
+                else currentTokId   = TOK_LNOT;
             }
-            else currentTokId = TOK_MINUS;
-        }
-        else if ( currentChar == '=' ) {
+            else if ( currentChar == '<' ) {
 
-            nextChar( );
-            if ( currentChar == '=' ) {
+                nextChar( );
+                if ( currentChar == '=' ) {
 
-                currentTokId = TOK_EQ;
+                    currentTokId = TOK_LE;
+                    nextChar( );
+                }
+                else currentTokId = TOK_LT;
+            }
+            else if ( currentChar == '>' ) {
+
+                nextChar( );
+                if ( currentChar == '=' ) {
+
+                    currentTokId = TOK_GE;
+                    nextChar( );
+                }
+                else currentTokId = TOK_GT;
+            }
+            else if ( currentChar == '&' ) {
+
+                nextChar( );
+                if ( currentChar == '&' ) {
+
+                    currentTokId   = TOK_LAND;
+                    nextChar( );
+                }
+                else currentTokId = TOK_AND;
+            }
+            else if ( currentChar == '|' ) {
+            
+                nextChar( );
+                if ( currentChar == '|' ) {
+
+                    currentTokId = TOK_LOR;
+                    nextChar( );
+                }
+                else currentTokId = TOK_OR;
+            }
+            else if ( currentChar == '.' ) {
+                
+                currentTokId   = TOK_PERIOD;
                 nextChar( );
             }
-            else currentTokId = TOK_EQUAL;
-        }
-        else if ( currentChar == '!' ) {
-
-            nextChar( );
-            if ( currentChar == '=' ) {
-
-                currentTokId   = TOK_NE;
+            else if ( currentChar == ':' ) {
+            
+                currentTokId = TOK_COLON;
                 nextChar( );
             }
-            else currentTokId   = TOK_LNOT;
-        }
-        else if ( currentChar == '<' ) {
-
-            nextChar( );
-            if ( currentChar == '=' ) {
-
-                currentTokId = TOK_LE;
+            else if ( currentChar == '+' ) {
+                
+                currentTokId = TOK_PLUS;
                 nextChar( );
             }
-            else currentTokId = TOK_LT;
-        }
-        else if ( currentChar == '>' ) {
-
-            nextChar( );
-            if ( currentChar == '=' ) {
-
-                currentTokId = TOK_GE;
+            else if ( currentChar == '*' ) {
+                
+                currentTokId = TOK_MULT;
                 nextChar( );
             }
-            else currentTokId = TOK_GT;
-        }
-        else if ( currentChar == '&' ) {
-
-            nextChar( );
-            if ( currentChar == '&' ) {
-
-                currentTokId   = TOK_LAND;
+            else if ( currentChar == '/' ) {
+                
+                currentTokId = TOK_DIV;
                 nextChar( );
             }
-            else currentTokId = TOK_AND;
-        }
-        else if ( currentChar == '|' ) {
-        
-            nextChar( );
-            if ( currentChar == '|' ) {
-
-                currentTokId = TOK_LOR;
+            else if ( currentChar == '%' ) {
+                
+                currentTokId = TOK_MOD;
                 nextChar( );
             }
-            else currentTokId = TOK_OR;
+            else if ( currentChar == '^' ) {
+                
+                currentTokId = TOK_XOR;
+                nextChar( );
+            }
+            else if ( currentChar == '~' ) {
+                
+                currentTokId = TOK_NEG;
+                nextChar( );
+            }
+            else if ( currentChar == '(' ) {
+                
+                currentTokId = TOK_LPAREN;
+                nextChar( );
+            }
+            else if ( currentChar == ')' ) {
+                
+                currentTokId = TOK_RPAREN;
+                nextChar( );
+            }
+            else if ( currentChar == '[' ) {
+                
+                currentTokId = TOK_LBRACK;
+                nextChar( );
+            }
+            else if ( currentChar == ']' ) {
+                
+                currentTokId = TOK_RBRACK;
+                nextChar( );
+            }
+            else if ( currentChar == ',' ) {
+                
+                currentTokId = TOK_COMMA;
+                nextChar( );
+            }
+            else if ( currentChar == '\0' ) {
+                
+                currentTokId = TOK_EOS;
+            }
+            else throw ( ERR_INVALID_CHAR_IN_IDENT );
         }
-        else if ( currentChar == '.' ) {
-            
-            currentTokId   = TOK_PERIOD;
-            nextChar( );
-        }
-        else if ( currentChar == ':' ) {
-        
-            currentTokId = TOK_COLON;
-            nextChar( );
-        }
-        else if ( currentChar == '+' ) {
-            
-            currentTokId = TOK_PLUS;
-            nextChar( );
-        }
-        else if ( currentChar == '*' ) {
-            
-            currentTokId = TOK_MULT;
-            nextChar( );
-        }
-        else if ( currentChar == '/' ) {
-            
-            currentTokId = TOK_DIV;
-            nextChar( );
-        }
-        else if ( currentChar == '%' ) {
-            
-            currentTokId = TOK_MOD;
-            nextChar( );
-        }
-        else if ( currentChar == '^' ) {
-            
-            currentTokId = TOK_XOR;
-            nextChar( );
-        }
-        else if ( currentChar == '~' ) {
-            
-            currentTokId = TOK_NEG;
-            nextChar( );
-        }
-        else if ( currentChar == '(' ) {
-            
-            currentTokId = TOK_LPAREN;
-            nextChar( );
-        }
-        else if ( currentChar == ')' ) {
-            
-            currentTokId = TOK_RPAREN;
-            nextChar( );
-        }
-        else if ( currentChar == '[' ) {
-            
-            currentTokId = TOK_LBRACK;
-            nextChar( );
-        }
-        else if ( currentChar == ']' ) {
-            
-            currentTokId = TOK_RBRACK;
-            nextChar( );
-        }
-        else if ( currentChar == ',' ) {
-            
-            currentTokId = TOK_COMMA;
-            nextChar( );
-        }
-        else if ( currentChar == '\0' ) {
-            
-            currentTokId = TOK_EOS;
-        }
-        else throw ( ERR_INVALID_CHAR_IN_IDENT );
-    }
-    catch ( CompileErrors err  ) {
+        catch ( AnnotationId err  ) {
 
-        printf( "invalid ch: %d\n", currentChar );
-        currentTokId = TOK_ERR;
-    }
+            printf( "invalid ch: %d\n", currentChar );
+            currentTokId = TOK_ERR;
+        }
+    } 
 }

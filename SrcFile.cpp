@@ -31,17 +31,38 @@
 //----------------------------------------------------------------------------------------
 namespace {
 
-FILE            *srcFile                          = nullptr;
-char            srcFilePath[ MAX_FILE_PATH_SIZE ] = { 0 };
-char            srcFileName[ MAX_FILE_PATH_SIZE ] = { 0 };
+//----------------------------------------------------------------------------------------
+// Each opened source file is recorded in the source file map. The map is used
+// to support include files. File descriptors remain in the map after closing
+// the corresponding file, as their information is needed for annotations.
+//
+// File index 0 means no current file. Valid file indices start at 1.
+//
+//----------------------------------------------------------------------------------------
+struct SrcFileDesc {
 
-char            srcFileLine[ MAX_INPUT ]          = { 0 };
+    FILE        *srcFile                          = nullptr;
 
-unsigned        srcFileLineIndex                  = 1;
-unsigned        srcFileCharIndex                  = 0;
+    char        srcFilePath[ MAX_FILE_PATH_SIZE ] = { 0 };
+    char        srcFileName[ MAX_FILE_PATH_SIZE ] = { 0 };
 
-size_t          srcFileLineLength                 = 0;
-unsigned        srcFileLinePos                    = 0;
+    unsigned    srcFileLineIndex                  = 1;
+    unsigned    previousSrcFile                   = 0;
+
+    char        srcFileLine[ MAX_INPUT ]          = { 0 };
+    unsigned    srcFileLineLength                 = 0;
+    unsigned    srcFileLinePos                    = 0;
+};
+
+struct SrcFileMap {
+
+    unsigned        hwm     = 0;
+    unsigned        current = 0;
+
+    SrcFileDesc     map[ MAX_SRC_FILES ];
+};
+
+SrcFileMap srcFileMap;
 
 }; // namespace
 
@@ -51,7 +72,13 @@ unsigned        srcFileLinePos                    = 0;
 //----------------------------------------------------------------------------------------
 void openSrcFile( const char *filePath ) {
 
-    srcFile = fopen( filePath, "r" );
+    if ( srcFileMap.hwm >= MAX_SRC_FILES ) {
+
+        fprintf( stderr, "Too many source files.\n" );
+        return;
+    }
+
+    FILE *srcFile = fopen( filePath, "r" );
 
     if ( srcFile == nullptr ) {
 
@@ -59,7 +86,19 @@ void openSrcFile( const char *filePath ) {
         return;
     }
 
-    const char *sep = strrchr( filePath, '/' );
+    // Allocate a new source file descriptor.
+
+    unsigned index = srcFileMap.hwm ++ ;
+
+    SrcFileDesc *f = &srcFileMap.map[ index ];
+
+    f -> srcFile          = srcFile;
+    f -> srcFileLineIndex = 1;
+    f -> previousSrcFile  = srcFileMap.current;
+
+    // Extract path and file name.
+
+    const char *sep  = strrchr( filePath, '/' );
     const char *sep2 = strrchr( filePath, '\\' );
 
     if ( sep == nullptr || ( sep2 != nullptr && sep2 > sep )) sep = sep2;
@@ -68,67 +107,83 @@ void openSrcFile( const char *filePath ) {
 
         size_t len = static_cast<size_t>(( sep - filePath ) + 1 );
 
-        snprintf( srcFilePath, sizeof( srcFilePath ), "%.*s",
-                  static_cast<int>( len ), filePath );
+        snprintf( f -> srcFilePath, sizeof( f -> srcFilePath ),
+                  "%.*s", static_cast<int>( len ), filePath );
 
-        snprintf( srcFileName, sizeof( srcFileName ), "%s", sep + 1 );
+        snprintf( f -> srcFileName, sizeof( f -> srcFileName ),
+                  "%s", sep + 1 );
     }
     else {
 
-        srcFilePath[ 0 ] = '\0';
-        snprintf( srcFileName, sizeof( srcFileName ), "%s", filePath );
+        snprintf( f -> srcFileName, sizeof( f -> srcFileName ),
+                  "%s", filePath );
     }
 
-    srcFileLineIndex  = 1;
-    srcFileCharIndex  = 0;
+    // Make this the current source file.
 
-    srcFileLineLength = 0;
-    srcFileLinePos    = 0;
-
-    srcFileLine[ 0 ] = '\0';
+    srcFileMap.current = index;
 }
 
+
 //----------------------------------------------------------------------------------------
-// Close source file.
+// Close current source file.
 //
 //----------------------------------------------------------------------------------------
 void closeSrcFile( ) {
 
-    if ( srcFile != nullptr ) {
+    if ( srcFileMap.current == 0 ) return;
 
-        fclose( srcFile );
-        srcFile = nullptr;
+    SrcFileDesc *f = &srcFileMap.map[ srcFileMap.current ];
+
+    if ( f -> srcFile != nullptr ) {
+
+        fclose( f -> srcFile );
+        f -> srcFile = nullptr;
     }
+
+    // Restore the previous source file.
+
+    srcFileMap.current = f -> previousSrcFile;
 }
+
 
 //----------------------------------------------------------------------------------------
 // "srcFileGetChar" returns the next character from the source file. A '\n' is
-// returned for end of line (LF or CR/LF), a '\0' for end of file. All else is
-// a character.
+// returned for end of line (LF or CR/LF), a '\0' for end of all source files.
+// When a file reaches EOF, it is automatically closed and the previous file
+// becomes current again.
 //
 //----------------------------------------------------------------------------------------
 char srcFileGetChar( ) {
 
-    if ( srcFile == nullptr ) return( '\0' );
+    if ( srcFileMap.current == 0 ) return( '\0' );
 
-    if ( srcFileLinePos >= srcFileLineLength ) {
+    SrcFileDesc *f = &srcFileMap.map[ srcFileMap.current ];
 
-        if ( fgets( srcFileLine, sizeof( srcFileLine ), srcFile ) == nullptr ) {
-            return( '\0' );
+    if ( f -> srcFile == nullptr ) return( '\0' );
+
+    if ( f -> srcFileLinePos >= f -> srcFileLineLength ) {
+
+        if ( fgets( f -> srcFileLine,
+                    sizeof( f -> srcFileLine ),
+                    f -> srcFile ) == nullptr ) {
+
+            closeSrcFile( );
+            return( srcFileGetChar( ));
         }
 
-        srcFileLineLength = strlen( srcFileLine );
-        srcFileLinePos    = 0;
+        f -> srcFileLineLength = static_cast<unsigned>( strlen( f -> srcFileLine ));
+        f -> srcFileLinePos    = 0;
     }
 
-    char ch = srcFileLine[ srcFileLinePos ++ ];
+    char ch = f -> srcFileLine[ f -> srcFileLinePos++ ];
 
     if ( ch == '\r' ) {
 
-        if (( srcFileLinePos < srcFileLineLength ) &&
-            ( srcFileLine[ srcFileLinePos ] == '\n' )) {
+        if (( f -> srcFileLinePos < f -> srcFileLineLength ) &&
+            ( f -> srcFileLine[ f -> srcFileLinePos ] == '\n' )) {
 
-            srcFileLinePos++;
+            f -> srcFileLinePos++;
         }
 
         ch = '\n';
@@ -136,11 +191,10 @@ char srcFileGetChar( ) {
 
     if ( ch == '\n' ) {
 
-        srcFileLineIndex ++;
-        srcFileCharIndex = 0;
+        f -> srcFileLineIndex++;
+        f -> srcFileLinePos = f -> srcFileLineLength;
     }
 
-    srcFileCharIndex ++;
     return( ch );
 }
 
@@ -148,22 +202,27 @@ char srcFileGetChar( ) {
 // Accessors.
 //
 //----------------------------------------------------------------------------------------
+unsigned currentSrcFile( ) {
+
+    return( srcFileMap.current );
+}
+
 const char *srcFileGetPath( ) {
 
-    return( srcFilePath );
+    return( srcFileMap.map[ srcFileMap.current ].srcFilePath );
 }
 
 const char *srcFileGetName( ) {
 
-    return( srcFileName );
+    return( srcFileMap.map[ srcFileMap.current ].srcFileName );
 }
 
 unsigned srcFileGetLineNum( ) {
 
-    return( srcFileLineIndex );
+    return( srcFileMap.map[ srcFileMap.current ].srcFileLineIndex );
 }
 
-unsigned srcFileGetCharIndex( ) {
+unsigned srcFileGetLinePos( ) {
 
-    return( srcFileCharIndex );
+    return( srcFileMap.map[ srcFileMap.current ].srcFileLinePos );
 }
