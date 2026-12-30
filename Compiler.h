@@ -85,18 +85,14 @@ constexpr int   MAX_TOKEN_STR_SIZE  = 256;
 //----------------------------------------------------------------------------------------
 enum AnnotationType : unsigned {
 
-    ANN_ERROR,
-    ANN_WARNING,
-    ANN_NOTE,
-    ANN_INFO
+    ANN_ERR,
+    ANN_WARN,
+    ANN_NOTE
 };
 
 enum AnnotationId : unsigned {
 
     NO_ERR                          = 0,
-    NO_WARN                         = 0,
-    NO_NOTE                         = 0,
-
     ERR_CMD_LINE_ERROR              = 1,
 
     ERR_FILE_NOT_FOUND              = 2,
@@ -231,7 +227,13 @@ enum ObjDescType : unsigned {
 enum TypeDescType : unsigned {
 
     TYPE_DESC_NONE,
-    TYOE_DESC_ARRAY,
+    TYPE_DESC_BOOL,
+    TYPE_DESC_BYTE,
+    TYPE_DESC_SHORT,
+    TYPE_DESC_WORD,
+    TYPE_DESC_INT,
+    TYPE_DESC_FLAOT,
+    TYPE_DESC_ARRAY,
     TYPE_DESC_RECORD,
     TYPE_DESC_POINTER,
     TYPE_DESC_SET,
@@ -317,18 +319,23 @@ struct Annotation {
 
 //----------------------------------------------------------------------------------------
 // Objects have a type. The type descriptor describes the type attributes. We
-// have a couple of type, which inherit from this basic structure.
+// have a couple of types, which inherit from this basic structure. Common to
+// all is that they have a type, an alignment and size expressed in bits.
 //
 //----------------------------------------------------------------------------------------
 struct TypeDesc {
 
     TypeDescType  typ;
-
+    unsigned      bitAlignment;
+    unsigned      bitSize;
 };
 
 //----------------------------------------------------------------------------------------
-// The array type.
+// The array type. The array type contains the element type and number of 
+// elements. 
 //
+// ??? do we keep the element size hidden ?
+// ??? what about unbounded arrays ?
 //----------------------------------------------------------------------------------------
 struct ArrayTypeDesc : public TypeDesc {
 
@@ -338,13 +345,14 @@ struct ArrayTypeDesc : public TypeDesc {
 };
 
 //----------------------------------------------------------------------------------------
-// The record type.
+// The record type. A record is structured type with a list of fields. 
 //
+// ??? extension ?
 //----------------------------------------------------------------------------------------
 struct RecordTypeDesc : public TypeDesc {
 
-    ObjDesc *fieldList;
-
+    TypeDesc    *parentRecordType;
+    ObjDesc     *fieldList;
 };
 
 //----------------------------------------------------------------------------------------
@@ -353,15 +361,28 @@ struct RecordTypeDesc : public TypeDesc {
 //----------------------------------------------------------------------------------------
 struct PointerTypeDesc : public TypeDesc {
 
-    TypeDesc    *pointedTypeDesc;
-
+    TypeDesc *pointedTypeDesc;
 };
 
 //----------------------------------------------------------------------------------------
-// Objects are the elements of declaration. An object has a type, stored in 
-// the type descriptor. Objects themselves are declared in a scope, linked by
+// The string type. 
+//
+// ??? need a scalar type for string elements ?
+//----------------------------------------------------------------------------------------
+struct StringTypeDesc : public TypeDesc {
+
+    
+    unsigned stringSize;
+};
+
+//----------------------------------------------------------------------------------------
+// Objects are the elements of declaration. An object has a type, a name and
+// a link to the type descriptor, 
+// 
+// Objects themselves are declared in a scope, linked by
 // the "next" field.
 //
+// ??? be clear about types ....
 //----------------------------------------------------------------------------------------
 struct ObjDesc {
 
@@ -373,13 +394,23 @@ struct ObjDesc {
 };
 
 //----------------------------------------------------------------------------------------
+// At the top of the symbol table is the compiler environment scope. 
+//
+//----------------------------------------------------------------------------------------
+struct CompEnvDesc : public ObjDesc {
+
+    ArenaDesc       *arena; // ??? rather local to symtab ?
+    ObjDesc         *child; 
+};
+
+//----------------------------------------------------------------------------------------
 //
 //
 //----------------------------------------------------------------------------------------
 struct ModuleObjDesc : public ObjDesc {
 
     VisibilityType  visibility;
-    ArenaDesc       *objArena;
+    ArenaDesc       *arena;
     ObjDesc         *child; 
 };
 
@@ -390,7 +421,7 @@ struct ModuleObjDesc : public ObjDesc {
 struct FunctionObjDesc : public ObjDesc {
 
     VisibilityType  visibility;
-    ArenaDesc       *objArena;
+    ArenaDesc       *arena;
     ObjDesc         *paramList; 
 
     // ??? fileInfo

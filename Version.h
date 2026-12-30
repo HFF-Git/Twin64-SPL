@@ -30,7 +30,7 @@
 //----------------------------------------------------------------------------------------
 constexpr char COMPILER_VERSION[ ] = "A.01.00";
 constexpr char COMPILER_GIT_BRANCH[ ] = "main";
-constexpr int  COMPILER_BUILD_ID = 9;
+constexpr int  COMPILER_BUILD_ID = 10;
 
 #if __APPLE__
 const bool COMPILER_ON_APPLE = true;

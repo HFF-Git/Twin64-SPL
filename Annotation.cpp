@@ -153,10 +153,9 @@ void addAnnotation( AnnotationType type,
 
     switch ( type ) {
 
-        case ANN_ERROR:   errorCount++;   break;
-        case ANN_WARNING: warningCount++; break;
-        case ANN_NOTE:    noteCount++;    break;
-        case ANN_INFO:    infoCount++;    break;
+        case ANN_ERR:   errorCount++;   break;
+        case ANN_WARN:  warningCount++; break;
+        case ANN_NOTE:  noteCount++;    break;
     }
 }
 
