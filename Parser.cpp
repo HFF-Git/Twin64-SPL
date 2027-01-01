@@ -125,8 +125,9 @@ void parseQualifiedIdent( ) {
 
 //----------------------------------------------------------------------------------------
 //
+//  <exprList> -> <expr> { "," <expr> }
 //
-//
+//  ??? used for arrays...
 //----------------------------------------------------------------------------------------
 void parseExprList( ) {
 
@@ -136,7 +137,8 @@ void parseExprList( ) {
 
 //----------------------------------------------------------------------------------------
 //    
-// <designator> -> <qualIdent> { "." <ident> | "[" <exprList> "]" | "^" 
+//  <designator> -> <qualIdent> { "." <ident> | "[" <exprList> "]" | "^" 
+//
 //----------------------------------------------------------------------------------------  
 void parseDesignator( ) {
 
@@ -169,10 +171,13 @@ void parseDesignator( ) {
 //----------------------------------------------------------------------------------------
 //
 //  <factor> -> <number> |
-//  <ident> |
-//  <funcId> “(“ [ argList> ] ")" |
-//  "NOT" <factor> |
-//  "(" <expr> ")" |
+//              <string> |  
+//              <ident> |
+//              <typeId> "(" <expr> ")" |
+//              <funcId> “(“ [ argList> ] ")" |
+//              "NOT" <factor> |
+//              "(" <expr> ")"
+//              
 //----------------------------------------------------------------------------------------
 void parseFactor( ItemDesc *item ) {
 
@@ -220,7 +225,8 @@ void parseFactor( ItemDesc *item ) {
 //----------------------------------------------------------------------------------------
 //    
 //  <term> -> <factor> { <facOp> <factor> }
-//  facOp> -> "*" | "/" | "MOD"
+//  facOp> -> "*" | "DIV" | "MOD"
+//
 //----------------------------------------------------------------------------------------
 void parseTerm( ItemDesc *item ) {
 
@@ -241,6 +247,7 @@ void parseTerm( ItemDesc *item ) {
 //    
 //  <simpleExpr> -> [ "+" | "-" ] <term> { <termOp> <term> }
 //  <termOp> -> "+" | "-"
+//
 //----------------------------------------------------------------------------------------
     void parseSimpleExpr( ItemDesc *item ) {
         
@@ -264,6 +271,8 @@ void parseTerm( ItemDesc *item ) {
 
 //----------------------------------------------------------------------------------------
 //
+// <relationExpr> -> <simpleExpr> [ <relOp> <simpleExpr> ]
+// <relOp> -> "==" | "!=" | "<" | ">" | "<=" | ">="
 //
 //----------------------------------------------------------------------------------------
 void parseRelationExpr( ItemDesc *item ) {
@@ -284,6 +293,7 @@ void parseRelationExpr( ItemDesc *item ) {
 
 //----------------------------------------------------------------------------------------
 //
+// <notExpr> -> "NOT" <notExpr> | <relationExpr>
 //
 //----------------------------------------------------------------------------------------
 void parseNotExpr( ItemDesc *item ) {
@@ -301,6 +311,7 @@ void parseNotExpr( ItemDesc *item ) {
 
 //----------------------------------------------------------------------------------------
 //
+// <andExpr> -> <notExpr> { "AND" <notExpr> }
 //
 //----------------------------------------------------------------------------------------
 void parseAndExpr( ItemDesc *item ) {
@@ -316,6 +327,7 @@ void parseAndExpr( ItemDesc *item ) {
 
 //----------------------------------------------------------------------------------------
 //
+//  <orExpr> -> <andExpr> { "OR" <andExpr> }
 //
 //----------------------------------------------------------------------------------------
 void parseOrExpr( ItemDesc *item ) {
@@ -376,9 +388,9 @@ void parseAssignStatement(  ) {
 //----------------------------------------------------------------------------------------
 //
 //  <ifStmt> -> "IF" <expr> "THEN" <stmtSeq>
-//  { "ELSEIF" <expr> "THEN" <stmtSeq> }
-//  [ "ELSE" <stmtSeq> ]
-//  "END"
+//              { "ELSEIF" <expr> "THEN" <stmtSeq> }
+//              [ "ELSE" <stmtSeq> ]
+//              "ENDIF"
 //
 //----------------------------------------------------------------------------------------
 void parseIfStatement(  ) {
@@ -420,12 +432,14 @@ void parseIfStatement(  ) {
         nextToken( );
         parseStatementSequence( );
     }
+
+    acceptSymbol( TOK_ENDIF, ERR_EXPECTED_ENDIF_SYM );
 }
 
 //----------------------------------------------------------------------------------------
 //
-//  <caseList> -> ....
 //  <caseListItem> -> { "WHEN" <constExpr> ":" <stmtSeq> "END" }
+//
 //----------------------------------------------------------------------------------------  
 void parseCaseListItem(  ) {
 
@@ -442,7 +456,8 @@ void parseCaseListItem(  ) {
 
 //----------------------------------------------------------------------------------------
 //
-//  <caseList> -> ....
+//  <caseList> -> { <caseListItem> }+
+// 
 //---------------------------------------------------------------------------------------- 
 void parseCaseList(  ) {
 
@@ -450,7 +465,11 @@ void parseCaseList(  ) {
 
 //----------------------------------------------------------------------------------------
 //
-//  <caseStmt> -> "CASE" <expr> "OF" <caseList> [ "ELSE" <stmtSeq> ] "END"
+//  <caseStmt> -> "CASE" <expr> "OF" 
+//                <caseList> 
+//                [ "ELSE" <stmtSeq> ] 
+//                "ENDCASE"
+//
 //----------------------------------------------------------------------------------------  
 void parseCaseStatement( ) {
 
@@ -468,13 +487,14 @@ void parseCaseStatement( ) {
         parseStatementSequence( );
     }
 
-    acceptSymbol( TOK_END, ERR_EXPECTED_END_SYM );   
+    acceptSymbol( TOK_ENDCASE, ERR_EXPECTED_ENDCASE_SYM );   
 }
 
 //----------------------------------------------------------------------------------------
 //
 // 
-//  <whileStmt> -> "WHILE" <expr> "DO" <stmtSeq> "END"
+//  <whileStmt> -> "WHILE" <expr> "DO" <stmtSeq> "ENDWHILE"
+//
 //----------------------------------------------------------------------------------------  
 void parseWhileStatement(  ) {
 
@@ -489,12 +509,13 @@ void parseWhileStatement(  ) {
     acceptSymbol( TOK_DO, ERR_EXPECTED_DO_SYM );
     
     parseStatementSequence( );
-    acceptSymbol( TOK_END, ERR_EXPECTED_END_SYM );
+    acceptSymbol( TOK_ENDWHILE, ERR_EXPECTED_ENDWHILE_SYM );
 }
 
 //----------------------------------------------------------------------------------------
 //
-//  <repeatStmt> -> "REPEAT" <stmtSeq> "UNTIL" <expr> "END"
+//  <repeatStmt> -> "REPEAT" <stmtSeq> "UNTIL" <expr> 
+//
 //----------------------------------------------------------------------------------------  
 void parseRepeatStatement( ) {
 
@@ -510,7 +531,7 @@ void parseRepeatStatement( ) {
 
 //----------------------------------------------------------------------------------------
 //
-//  <withStmt> -> "WITH" <designator> "DO" <stmtSeq> "END"
+//  <withStmt> -> "WITH" <designator> "DO" <stmtSeq> "ENDWITH"
 //
 // ‚??? not sure yet what the with statement will do ... 
 //----------------------------------------------------------------------------------------   
@@ -520,7 +541,24 @@ void parseWithStatement( ) {
     parseDesignator( );
     acceptSymbol( TOK_DO, ERR_EXPECTED_DO_SYM );
     parseStatementSequence( );
-    acceptSymbol( TOK_END, ERR_EXPECTED_END_SYM );
+    acceptSymbol( TOK_ENDWITH, ERR_EXPECTED_ENDWITH_SYM );
+}
+
+//----------------------------------------------------------------------------------------
+//
+//  <tryStmt> -> "TRY" <stmtSeq> "RECOVER" <stmtSeq> "ENDTRY"
+//
+// ??? idea: use a try stack for nested try blocks.
+//----------------------------------------------------------------------------------------
+void parseTryStatement( ) {
+
+    nextToken( );
+    parseStatementSequence( );
+
+    acceptSymbol( TOK_RECOVER, ERR_EXPECTED_RECOVER_SYM );
+    parseStatementSequence( );
+
+    acceptSymbol( TOK_ENDTRY, ERR_EXPECTED_ENDTRY_SYM );
 }
 
 //----------------------------------------------------------------------------------------
@@ -562,6 +600,7 @@ void parseReturnStatement( ) {
 //----------------------------------------------------------------------------------------
 //    
 //  <argList> -> "(" [ <expr> ] { "," <expr> } ")"
+//
 //----------------------------------------------------------------------------------------  
 void parseArgList( ) {
 
@@ -596,18 +635,20 @@ void parseProcedureCall( ItemDesc *item ) {
 //----------------------------------------------------------------------------------------
 //
 //
-//  <stmtSeq> -> <stmt> { å<stmt> }
+//  <stmtSeq> -> <stmt> { <stmt> }
 //
-//  <stmt> -> <assignStmt> |
-//  <ifStmt> |
-//  <caseStmt> |
-//  <whileStmt> |
-//  <repeatStmt> |
-//  <withStmt> |
-//  <continueStmt> |å
-//  <breakStmt> |
-//  <exitStmt> |
-//  <returnStmt>
+//              <stmt> -> <assignStmt> |
+//              <ifStmt> |
+//              <caseStmt> |
+//              <whileStmt> |
+//              <repeatStmt> |
+//              <withStmt> |
+//              <tryStmt> |
+//              <continueStmt> |
+//              <breakStmt> |
+//              <exitStmt> |
+//              <returnStmt>
+//
 //----------------------------------------------------------------------------------------  
 void parseStatementSequence( ) {
 
@@ -639,9 +680,10 @@ void parseStatementSequence( ) {
 
 //----------------------------------------------------------------------------------------
 // 
-//  <arrayType> -> ARRAY <constExpr> { "," <constExpr> } OF <type> ";"
+//  <arrayType> -> ARRAY <constExpr> { "," <constExpr> } OF <type>
 //
 // ??? a recursive thing to handle array dimensions ?
+// ??? arrays have a hidden field of their size
 //----------------------------------------------------------------------------------------  
 void parseArrayType( ) {
 
@@ -663,6 +705,10 @@ void parseArrayType( ) {
 //
 //
 //  <fieldList> -> { <ident> ":" <type> }
+//
+// ??? field names are unique in  record, also inherited fields must be unique.
+// ??? exception are private fields.
+//
 //----------------------------------------------------------------------------------------  
 void parseFieldList( ) {
 
@@ -678,7 +724,9 @@ void parseFieldList( ) {
 //----------------------------------------------------------------------------------------
 //
 //
-//  <recordType> -> "RECORD" [ "(" <ident> ")" ] <fieldList> "END"
+//  <recordType> -> "RECORD" 
+//                  [ "(" <ident> ")" ] <fieldList> "ENDRECORD"
+//
 //----------------------------------------------------------------------------------------  
 void parseRecordType( ) {
 
@@ -698,13 +746,20 @@ void parseRecordType( ) {
 
     parseFieldList( );
 
-    acceptSymbol( TOK_END, ERR_EXPECTED_END_SYM );
+    acceptSymbol( TOK_ENDRECORD, ERR_EXPECTED_ENDRECORD_SYM );
 }
 
 //----------------------------------------------------------------------------------------
 //
-//
 //  <pointerType> -> "POINTER" "TO" <type>
+//
+// ??? pointer are 64-bit values. "&" and "*" are used to get the address of a 
+// variable and to dereference a pointer.
+// ??? a pointer is implicitly dereferenced when used in an expression.
+// ??? no (ptr *).field -> ptr.field
+// ??? also need predefined types ANYVAR and ANYPTR.
+// ??? ANYTYPE just represents an address.
+//
 //----------------------------------------------------------------------------------------  
 void parsePointerType( ) {
 
@@ -718,6 +773,7 @@ void parsePointerType( ) {
 //
 //
 //  <stringType> -> "STRING" <constExpr>
+//
 //----------------------------------------------------------------------------------------  
 void parseStringType( ) {
 
@@ -727,7 +783,7 @@ void parseStringType( ) {
 //----------------------------------------------------------------------------------------
 // 
 //  <type> -> <scalarType> | <structuredType>
-//  <scalarType> -> "BYTE" | "SHORT" | "WORD" | "DOUBLE" | "INT"
+//  <scalarType> -> 2BOOL" | "BYTE" | "SHORT" | "WORD" | "DOUBLE" | "INT" | "FLOAT"
 //  <structuredType> -> <arrayType> | <recordType> | <stringType> | <pointerType>
 //
 //  ??? should we return a type descriptor ?
@@ -744,6 +800,8 @@ void parseType( ) {
         // ??? lookup type ...
         nextToken( );
     }
+
+    // ??? are scalar type just the predefines ? YES
 
     else if ( isToken( TOK_ARRAY )) {
 
@@ -775,6 +833,7 @@ void parseType( ) {
 //
 //
 //  <constDecl> -> { <ident> "=" <expr> }+
+//
 //---------------------------------------------------------------------------------------- 
 void parseConstDeclaration( ) {
 
@@ -797,6 +856,7 @@ void parseConstDeclaration( ) {
 //
 //
 // <typeDecl> -> { <ident> "=" <type> ";" }+
+//
 //---------------------------------------------------------------------------------------- 
 void parseTypeDeclaration( ) {
 
@@ -814,6 +874,7 @@ void parseTypeDeclaration( ) {
 //
 //
 //  <varDecl> -> { <ident> ":" <type> [ ":=" <constExpr> ] }+
+//
 //---------------------------------------------------------------------------------------- 
 void parseVarDeclaration( ) {
 
@@ -839,8 +900,9 @@ void parseVarDeclaration( ) {
 //----------------------------------------------------------------------------------------
 //
 //  "BEGIN" <statementSeq> "END"
+//
 //----------------------------------------------------------------------------------------
-void parseProcedureBody( ) {
+void parseFunctionBody( ) {
 
     acceptSymbol( TOK_BEGIN, ERR_EXPECTED_BEGIN_SYM );
     parseStatementSequence( );
@@ -886,9 +948,13 @@ void parseParmList( ) {
             
 //----------------------------------------------------------------------------------------
 //
-//
+// <funcDeclaration>   -> { <const-declaration> |
+//                               <type-declaration> |
+//                               <var-declaration> 
+//                              }
+// 
 //----------------------------------------------------------------------------------------
-void parseProcedureDeclaration( ) {
+void parseFunctionDeclaration( ) {
     
     while( true ) {
 
@@ -909,11 +975,11 @@ void parseProcedureDeclaration( ) {
         } 
         else if ( isToken( TOK_BEGIN )) {
 
-            parseProcedureBody( );
+            parseFunctionBody( );
         }
         else {
 
-            // ??? expected procedure declaration ... 
+            // ??? expected function declaration ... 
             // ??? ship to where ?
         }
     }
@@ -922,18 +988,16 @@ void parseProcedureDeclaration( ) {
 //----------------------------------------------------------------------------------------
 //
 //
-//  <procDecl> -> "PROCEDURE" <ident> "(" <parmList> ")" [ ":" <type> ]
-//  [ <optionList> ]
-//  [ <declaration> ]
-//  "BEGIN"
-//  <stmtSeq>
-//  "END"
+//  <funcDeclaration> -> "FUNCTION" <ident> "(" <parmList> ")" [ ":" <type> ]
+//                        <funcDeclaration> 
+//                        <functionBody>
+// 
 //----------------------------------------------------------------------------------------
-void parseProcedure( ) {
+void parseFunction( ) {
 
     if ( isToken( TOK_IDENT )) {
 
-        // ??? create procedure object ...
+        // ??? create function object ...
     }
     else {
 
@@ -956,12 +1020,13 @@ void parseProcedure( ) {
     acceptSymbol( TOK_SEMIKOLON, ERR_EXPECTED_SEMIKOLON_SYM );
     nextToken( );
 
-    parseProcedureDeclaration( );
-    parseProcedureBody( );
+    parseFunctionDeclaration( );
+    parseFunctionBody( );
 }
 
 //----------------------------------------------------------------------------------------
 //
+// <module-body>   -> "BEGIN" <stmtSeq> "ENDMODULE"
 //
 //----------------------------------------------------------------------------------------
 void parseModuleBody( ) {
@@ -981,12 +1046,12 @@ void parseModuleBody( ) {
 //----------------------------------------------------------------------------------------
 //
 //
-//  <moduleDeclaration> -> { 
-//      <const-declaration> 
-//      <type-declaration>
-//      <var-declaration>
-//      <proc-declaration>
-//  }
+//  <moduleDeclaration> -> { <const-declaration> |
+//                           <type-declaration> |
+//                           <var-declaration> |
+//                           <proc-declaration>
+//                          }
+//
 //----------------------------------------------------------------------------------------
 void parseModuleDeclaration( ) {
 
@@ -1007,10 +1072,10 @@ void parseModuleDeclaration( ) {
             nextToken( );
             parseVarDeclaration( );
         } 
-        else if ( isToken( TOK_PROCEDURE )) {
+        else if ( isToken( TOK_FUNCTION  )) {
 
             nextToken( );
-            parseProcedure( );
+            parseFunction( );
         }
         else {
 
@@ -1033,12 +1098,11 @@ void parseModuleOptions( ) {
 
 //----------------------------------------------------------------------------------------
 //
+//  
+//  <moduleDecl>    -> "MODULE" <ident> 
+//                      <moduleDeclaration> 
+//                      <module-body>
 //
-//  <moduleDecl> -> "MODULE" <ident> 
-//  <moduleDeclaration> 
-//  "BEGIN"
-//  <stmtSeq>
-//  "END"
 //----------------------------------------------------------------------------------------
 void parseModule( ) {
 
@@ -1058,8 +1122,9 @@ void parseModule( ) {
 //
 //
 //  <importDecl> ->  "IMPORT" <ident> { "," <ident> }
+//
 //----------------------------------------------------------------------------------------
-void parseImporDeclaration( ) {
+void parseImportDeclaration( ) {
 
     nextToken( );
 
@@ -1095,6 +1160,7 @@ void parseImporDeclaration( ) {
 //annotate and direct the compilation process.
 //
 //  <optionList> -> { <ident> [ "=" <constExpr> ] }
+//
 //----------------------------------------------------------------------------------------
 void parseOptionList( ) {
 
@@ -1113,7 +1179,10 @@ void parseOptionList( ) {
 // The compilation unit is created at the scope of the outer scope compilation
 // environment. As source file can have one of more module declarations.
 //
-//  <compilationUnit> -> { <moduleDeclaration> }+
+//  <compilationUnit> -> <optionList>
+//                       { <importDecl> }+
+//                       { <moduleDeclaration> }+
+//
 //----------------------------------------------------------------------------------------
 void parseCompilationUnit( ) {
 
@@ -1144,8 +1213,10 @@ void parseCompilationUnit( ) {
 }
     
 //----------------------------------------------------------------------------------------
-//The compilation environment is the outer scope. It contains the predefined 
-//objects of types, constants and procedures.
+// The compilation environment is the outer scope. It contains the predefined 
+// objects of types, constants and procedures.
+//
+//  
 //
 //----------------------------------------------------------------------------------------
 void setupCompEnv( ) {

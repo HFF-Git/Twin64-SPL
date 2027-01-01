@@ -217,6 +217,11 @@ const char *srcFileGetName( ) {
     return( srcFileMap.map[ srcFileMap.current ].srcFileName );
 }
 
+unsigned srcFileGetIndex( ) {
+
+    return( srcFileMap.current );
+}
+
 unsigned srcFileGetLineNum( ) {
 
     return( srcFileMap.map[ srcFileMap.current ].srcFileLineIndex );

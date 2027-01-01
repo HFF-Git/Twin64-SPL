@@ -126,7 +126,6 @@ void addAnnotation( AnnotationType type,
     if ( ann == nullptr ) {
 
         fprintf( stderr, "Fatal error: cannot allocate annotation\n" );
-
         exit( 1 );
     }
 

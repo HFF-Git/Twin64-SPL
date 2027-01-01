@@ -121,8 +121,17 @@ enum AnnotationId : unsigned {
     ERR_EXPECTED_TO_SYM             = 115,
     ERR_EXPECTED_EQ_SYM             = 116,
     ERR_EXPECTED_BEGIN_SYM          = 117,
-    ERR_EXPECTED_SEMIKOLON_SYM      = 118
-
+    ERR_EXPECTED_SEMIKOLON_SYM      = 118,
+    ERR_EXPECTED_ENDCASE_SYM        = 119,
+    ERR_EXPECTED_ENDIF_SYM          = 120,
+    ERR_EXPECTED_ENDWHILE_SYM       = 121,
+    ERR_EXPECTED_ENDWITH_SYM        = 122,
+    ERR_EXPECTED_ENDTRY_SYM         = 123,
+    ERR_EXPECTED_RECOVER_SYM        = 126,
+    ERR_EXPECTED_ENDRECORD_SYM      = 124,
+    ERR_EXPECTED_ENDMODULE_SYM      = 125,
+    ERR_EXPECTED_ENDFUNCTION_SYM    = 133,
+   
 };
 
 //----------------------------------------------------------------------------------------
@@ -174,14 +183,20 @@ enum TokenId : unsigned {
     TOK_THEN,
     TOK_ELSE,
     TOK_ELSEIF,
+    TOK_ENDIF,
     TOK_WHILE,
     TOK_DO,
+    TOK_ENDWHILE,
     TOK_REPEAT,
     TOK_UNTIL,
     TOK_CASE,
     TOK_WHEN,
-    TOK_OF,
+    TOK_ENDCASE,
     TOK_WITH,
+    TOK_ENDWITH,
+    TOK_TRY,
+    TOK_RECOVER,
+    TOK_ENDTRY,
     TOK_CONTINUE,
     TOK_BREAK,
     TOK_RETURN,
@@ -190,17 +205,20 @@ enum TokenId : unsigned {
     TOK_POINTER,
     TOK_TO,
     TOK_ARRAY,
+    TOK_OF,
     TOK_RECORD,
+    TOK_ENDRECORD,
     TOK_STRING,
     TOK_CONST,
     TOK_TYPE,
     TOK_VAR,
     TOK_SEMIKOLON,
-    TOK_PROCEDURE,
+    TOK_FUNCTION,
+    TOK_ENDFUNCTION,
     TOK_MODULE,
+    TOK_ENDMODULE,
     TOK_OPTION,
-    TOK_IMPORT,
-
+    TOK_IMPORT
 };
 
 //----------------------------------------------------------------------------------------
@@ -536,6 +554,7 @@ void                closeSrcFile( );
 unsigned            currentSrcFileIndex( );
 const char          *srcFileGetPath( );
 const char          *srcFileGetName( );
+unsigned            srcFileGetIndex( );
 unsigned            srcFileGetLineNum( );
 unsigned            srcFileGetLinePos( );
 char                srcFileGetChar( );

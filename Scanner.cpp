@@ -151,25 +151,75 @@ void buildKeyWordTable( ) {
     keyTabIndex[ 1 ] = 0;
 
     int pos = 0;
+
+    // 2 characters
     enterKeyWord( "IF", TOK_IF, &pos );
+    enterKeyWord( "DO", TOK_DO, &pos );
+    enterKeyWord( "TO", TOK_TO, &pos );
+    enterKeyWord( "OF", TOK_OF, &pos );
     keyTabIndex[ 2 ] = pos;
 
-    enterKeyWord( "THEN", TOK_THEN, &pos );
-    enterKeyWord( "ELSE", TOK_ELSE, &pos );
-    enterKeyWord( "WHEN", TOK_WHEN, &pos );
+    // 3 characters
+    enterKeyWord( "END", TOK_END, &pos );
+    enterKeyWord( "TRY", TOK_TRY, &pos );
+    enterKeyWord( "VAR", TOK_VAR, &pos );
     keyTabIndex[ 3 ] = pos;
 
-    enterKeyWord( "WHILE", TOK_WHILE, &pos );
-    enterKeyWord( "UNTIL", TOK_WHEN, &pos );
-    keyTabIndex[ 4 ] = 0;
+    // 4 characters
+    enterKeyWord( "THEN", TOK_THEN, &pos );
+    enterKeyWord( "ELSE", TOK_ELSE, &pos );
+    enterKeyWord( "CASE", TOK_CASE, &pos );
+    enterKeyWord( "WHEN", TOK_WHEN, &pos );
+    enterKeyWord( "WITH", TOK_WITH, &pos );
+    enterKeyWord( "TYPE", TOK_TYPE, &pos );
+    keyTabIndex[ 4 ] = pos;
 
+    // 5 characters
+    enterKeyWord( "ENDIF", TOK_ENDIF, &pos );
+    enterKeyWord( "WHILE", TOK_WHILE, &pos );
+    enterKeyWord( "UNTIL", TOK_UNTIL, &pos );
+    enterKeyWord( "BEGIN", TOK_BEGIN, &pos );
+    enterKeyWord( "ARRAY", TOK_ARRAY, &pos );
+    enterKeyWord( "CONST", TOK_CONST, &pos );
+    enterKeyWord( "BREAK", TOK_BREAK, &pos );
+    keyTabIndex[ 5 ] = pos;
+
+    // 6 characters
     enterKeyWord( "ELSEIF", TOK_ELSEIF, &pos );
+    enterKeyWord( "REPEAT", TOK_REPEAT, &pos );
+    enterKeyWord( "ENDTRY", TOK_ENDTRY, &pos );
+    enterKeyWord( "RECORD", TOK_RECORD, &pos );
+    enterKeyWord( "STRING", TOK_STRING, &pos );
+    enterKeyWord( "RETURN", TOK_RETURN, &pos );
+    enterKeyWord( "IMPORT", TOK_IMPORT, &pos );
+    keyTabIndex[ 6 ] = pos;
+
+    // 7 characters
+    enterKeyWord( "ENDCASE", TOK_ENDCASE, &pos );
+    enterKeyWord( "ENDWITH", TOK_ENDWITH, &pos );
+    enterKeyWord( "RECOVER", TOK_RECOVER, &pos );
+    enterKeyWord( "POINTER", TOK_POINTER, &pos );
     enterKeyWord( "MODULE", TOK_MODULE, &pos );
     enterKeyWord( "OPTION", TOK_OPTION, &pos );
-    enterKeyWord( "IMPORT", TOK_IMPORT, &pos );
-    keyTabIndex[ 5 ] = 0;
+    keyTabIndex[ 7 ] = pos;
 
-    keyTabIndex[ 6 ] = pos;
+    // 8 characters
+    enterKeyWord( "ENDWHILE", TOK_ENDWHILE, &pos );
+    enterKeyWord( "CONTINUE", TOK_CONTINUE, &pos );
+    enterKeyWord( "FUNCTION", TOK_FUNCTION, &pos );
+    keyTabIndex[ 8 ] = pos;
+
+    // 9 characters
+    enterKeyWord( "ENDMODULE", TOK_ENDMODULE, &pos );
+    enterKeyWord( "ENDRECORD", TOK_ENDRECORD, &pos );
+    keyTabIndex[ 9 ] = pos;
+
+    // 11 characters
+    enterKeyWord( "ENDFUNCTION", TOK_ENDFUNCTION, &pos );
+    keyTabIndex[ 10 ] = pos;
+
+    // Final boundary
+    keyTabIndex[ 11 ] = pos;
 }
 
 //----------------------------------------------------------------------------------------
@@ -182,7 +232,7 @@ TokenId lookupKeyWordTab( const char *name ) {
 
     size_t len = strlen( name );
 
-    if ( len >= MAX_KEY_WORD_INDEX ) return( TOK_IDENT );
+     if ( len + 1 >= MAX_KEY_WORD_INDEX ) return( TOK_IDENT );
 
     int start = keyTabIndex[ len ];
     int end   = keyTabIndex[ len + 1 ];
@@ -194,7 +244,7 @@ TokenId lookupKeyWordTab( const char *name ) {
         }
     }
 
-    return( TOK_IDENT );
+    return( TOK_IDENT );    
 }
 
 //----------------------------------------------------------------------------------------
@@ -541,6 +591,16 @@ bool isToken( TokenId  id ) {
 // "nextToken" is the entry point to the token business. It returns the next 
 // token from the input string.
 //
+//  <digit> -> "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
+//  <hexDigit> -> <digit> | "a" .. "f" | "A" .. "F"
+//  <letter> -> "a" .. "z" | "A" .. "Z"
+//  <ident> -> <letter> { <letter> | <digit> | "_"
+//  <number> -> <decNum> | <hexNum> | <binNum>
+//  <decNum> -> <digit> { <digit> | "_" }
+//  <hexNum> -> "0x" <hexDigit> { <hexDigit> | "_" }
+//  <binNum> -> "0b" <digit> { <digit> | "_" }
+//  <string> -> '"' { <char> | "\" <char> } '"'
+//
 //----------------------------------------------------------------------------------------
 void nextToken( ) {
 
@@ -715,7 +775,12 @@ void nextToken( ) {
         }
         catch ( AnnotationId err  ) {
 
-            printf( "invalid ch: %d\n", currentChar );
+            addAnnotation( ANN_ERR, 
+                           err, 
+                           srcFileGetIndex( ),
+                           srcFileGetLineNum( ), 
+                           srcFileGetLinePos( ));
+
             currentTokId = TOK_ERR;
         }
     } 
